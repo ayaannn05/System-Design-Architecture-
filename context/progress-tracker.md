@@ -4,11 +4,11 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- Editor chrome implementation complete
+- Authentication UI refinement complete
 
 ## Current Goal
 
-- Maintain the dark design-system foundation and provide the reusable editor navbar and project sidebar shell.
+- Maintain the authentication and editor foundation and prepare for project data and canvas feature units.
 
 ## Completed
 
@@ -19,14 +19,16 @@ Update this file whenever the current phase, active feature, or implementation s
 - Added Geist Sans and Geist Mono to the root layout
 - 02-editor — added the fixed editor navbar, floating project sidebar, project tabs, empty states, and New Project action shell
 - Confirmed the existing shadcn Dialog primitives support title, description, header, and footer patterns
+- 03-auth — installed `@clerk/ui`, wrapped the app in `ClerkProvider`, added public sign-in/sign-up routes, protected `/editor`, redirected `/` by auth state, and added `UserButton` to the editor navbar
+- Refined the auth pages to a 50/50 desktop layout with a token-colored brand panel and explicit Geist Sans typography
 
 ## In Progress
 
-- Editor chrome shell is complete; dialog and project behavior remain unimplemented as specified
+- Project creation, persistence, and canvas behavior remain unimplemented as specified
 
 ## Next Up
 
-- Implement project creation and future editor feature units from the feature specifications.
+- Implement project creation and future editor feature units from the feature specifications
 
 ## Open Questions
 
@@ -38,4 +40,4 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Session Notes
 
-- Add context needed to resume work in the next session.
+- Clerk base keys are configured in `.env.local`; sign-in and sign-up routes use `/sign-in` and `/sign-up` without inventing additional environment variable names
