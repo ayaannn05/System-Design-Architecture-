@@ -4,11 +4,11 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- Design system foundation complete
+- Editor chrome implementation complete
 
 ## Current Goal
 
-- Maintain the implemented dark design-system foundation and prepare for the next product feature unit.
+- Maintain the dark design-system foundation and provide the reusable editor navbar and project sidebar shell.
 
 ## Completed
 
@@ -17,14 +17,16 @@ Update this file whenever the current phase, active feature, or implementation s
 - Added `lucide-react`
 - Added reusable `lib/utils.ts` `cn()` helper
 - Added Geist Sans and Geist Mono to the root layout
+- 02-editor — added the fixed editor navbar, floating project sidebar, project tabs, empty states, and New Project action shell
+- Confirmed the existing shadcn Dialog primitives support title, description, header, and footer patterns
 
 ## In Progress
 
-- None
+- Editor chrome shell is complete; dialog and project behavior remain unimplemented as specified
 
 ## Next Up
 
-- Implement the next feature unit from the feature specifications.
+- Implement project creation and future editor feature units from the feature specifications.
 
 ## Open Questions
 
