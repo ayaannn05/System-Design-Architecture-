@@ -1,6 +1,7 @@
 "use client"
 
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react"
+import { UserButton } from "@clerk/nextjs"
 
 import { Button } from "@/components/ui/button"
 
@@ -33,7 +34,15 @@ export function EditorNavbar({
       </div>
 
       <div aria-hidden="true" />
-      <div aria-hidden="true" />
+      <div className="flex items-center justify-end">
+        <UserButton
+          appearance={{
+            elements: {
+              avatarBox: "size-8",
+            },
+          }}
+        />
+      </div>
     </header>
   )
 }
