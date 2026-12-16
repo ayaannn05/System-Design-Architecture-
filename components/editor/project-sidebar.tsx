@@ -5,7 +5,7 @@ import { Pencil, Plus, Trash2, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
-import type { Project } from "@/components/editor/use-project-dialogs"
+import type { Project } from "@/hooks/use-project-actions"
 
 interface ProjectSidebarProps {
   isOpen: boolean
@@ -15,6 +15,7 @@ interface ProjectSidebarProps {
   sharedProjects: Project[]
   onRenameProject: (project: Project) => void
   onDeleteProject: (project: Project) => void
+  onOpenProject: (project: Project) => void
 }
 
 export function ProjectSidebar({
@@ -25,6 +26,7 @@ export function ProjectSidebar({
   sharedProjects,
   onRenameProject,
   onDeleteProject,
+  onOpenProject,
 }: ProjectSidebarProps) {
   return (
     <>
@@ -71,9 +73,13 @@ export function ProjectSidebar({
                     key={project.id}
                     className="group flex items-center gap-1 rounded-xl px-2 py-1.5 hover:bg-subtle"
                   >
-                    <span className="min-w-0 flex-1 truncate text-sm text-copy-secondary">
+                    <button
+                      type="button"
+                      className="min-w-0 flex-1 truncate text-left text-sm text-copy-secondary"
+                      onClick={() => onOpenProject(project)}
+                    >
                       {project.name}
-                    </span>
+                    </button>
                     <div className="flex shrink-0 items-center gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
                       <Button
                         type="button"
@@ -111,9 +117,15 @@ export function ProjectSidebar({
                 {sharedProjects.map((project) => (
                   <li
                     key={project.id}
-                    className="truncate rounded-xl px-2 py-2 text-sm text-copy-secondary"
+                    className="rounded-xl px-2 py-2"
                   >
-                    {project.name}
+                    <button
+                      type="button"
+                      className="w-full truncate text-left text-sm text-copy-secondary"
+                      onClick={() => onOpenProject(project)}
+                    >
+                      {project.name}
+                    </button>
                   </li>
                 ))}
               </ul>

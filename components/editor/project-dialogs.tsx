@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import type { ProjectDialogState } from "@/components/editor/use-project-dialogs"
+import type { ProjectDialogState } from "@/hooks/use-project-actions"
 
 interface ProjectDialogsProps {
   dialog: ProjectDialogState

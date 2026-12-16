@@ -4,7 +4,7 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- 06-project-apis — authenticated project CRUD routes complete
+- 07-wire-editor-home — editor home project APIs are wired
 
 ## Current Goal
 
@@ -24,6 +24,7 @@ Update this file whenever the current phase, active feature, or implementation s
 - 04-project-dailogs — added the editor home call to action, create/rename/delete dialogs, live slug preview, mock owned/shared projects, mobile sidebar backdrop, and readable, well-spaced dialog inputs; no API calls or persistence
 - 05-prisma — added the Project and ProjectCollaborator models, cached Prisma client singleton for Accelerate/direct PostgreSQL connections, and applied the initial project persistence migration
 - 06-project-apis — added authenticated project list/create/rename/delete routes, owner checks, and trimmed non-empty project names limited to 100 characters
+- 07-wire-editor-home — replaced mock project state with server-fetched owned/shared projects, wired create/rename/delete mutations, aligned project and room IDs, validated project names, matched shared projects using verified email addresses, added workspace navigation, and streamed request-dependent data under Suspense
 
 ## In Progress
 

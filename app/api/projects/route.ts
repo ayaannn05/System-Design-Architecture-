@@ -53,8 +53,23 @@ export async function POST(request: Request) {
     )
   }
 
+  const id =
+    typeof body.id === "string" ? body.id.trim().toLowerCase() : null
+
+  if (
+    !id ||
+    id.length > 120 ||
+    !/^[a-z0-9][a-z0-9-]*[a-z0-9]$/.test(id)
+  ) {
+    return Response.json(
+      { error: "Invalid project room ID" },
+      { status: 400 }
+    )
+  }
+
   const project = await prisma.project.create({
     data: {
+      id,
       ownerId: userId,
       name,
     },
