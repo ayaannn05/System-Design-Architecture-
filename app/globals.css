@@ -128,18 +128,17 @@
     var(--bg-base);
 }
 
-.workspace-canvas-grid {
-  background-image:
-    linear-gradient(
-      to right,
-      color-mix(in srgb, var(--border-default) 34%, transparent) 1px,
-      transparent 1px
-    ),
-    linear-gradient(
-      to bottom,
-      color-mix(in srgb, var(--border-default) 34%, transparent) 1px,
-      transparent 1px
-    );
-  background-size: 4rem 4rem;
-  mask-image: linear-gradient(to bottom, black 0%, black 70%, transparent 100%);
+.workspace-canvas .react-flow {
+  --xy-background-color: transparent;
+  --xy-edge-stroke: var(--text-secondary);
+  --xy-edge-stroke-selected: var(--accent-primary);
+  --xy-minimap-background-color: var(--bg-surface);
+  --xy-minimap-mask-background-color: color-mix(
+    in srgb,
+    var(--bg-base) 70%,
+    transparent
+  );
+  --xy-node-background-color: var(--bg-elevated);
+  --xy-node-border: 1px solid var(--border-default);
+  --xy-node-color: var(--text-primary);
 }

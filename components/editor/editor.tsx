@@ -1,6 +1,6 @@
 "use client"
 
-import { Bot, Compass, Plus, Sparkles } from "lucide-react"
+import { Bot, Plus, Sparkles } from "lucide-react"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 
@@ -9,6 +9,7 @@ import { EditorNavbar } from "@/components/editor/editor-navbar"
 import { ProjectDialogs } from "@/components/editor/project-dialogs"
 import { ProjectShareDialog } from "@/components/editor/project-share-dialog"
 import { ProjectSidebar } from "@/components/editor/project-sidebar"
+import { CanvasEditor } from "@/components/editor/canvas-editor"
 import { useProjectActions } from "@/hooks/use-project-actions"
 import { cn } from "@/lib/utils"
 import type { ProjectListItem } from "@/lib/project-data"
@@ -58,7 +59,7 @@ export function Editor({
         workspace={Boolean(activeProjectName)}
         onShare={() => setIsShareDialogOpen(true)}
       />
-      {activeProjectName ? (
+      {activeProjectName && activeProjectId ? (
         <div
           className={cn(
             "relative grid min-h-0 flex-1 gap-3 p-3",
@@ -83,25 +84,8 @@ export function Editor({
             activeProjectId={activeProjectId}
             workspace
           />
-          <main className="workspace-canvas relative flex min-h-0 min-w-0 items-center justify-center overflow-hidden rounded-2xl border border-surface-border px-6 text-center">
-            <div aria-hidden="true" className="workspace-canvas-grid absolute inset-0" />
-            <div className="relative z-10 flex max-w-xl flex-col items-center gap-5">
-              <div className="flex size-16 items-center justify-center rounded-2xl border border-surface-border bg-elevated/80 shadow-2xl shadow-brand/5">
-                <Compass className="size-7 text-brand" />
-              </div>
-              <div className="space-y-3">
-                <p className="text-[0.65rem] font-semibold uppercase tracking-[0.28em] text-copy-muted">
-                  Workspace shell
-                </p>
-                <h2 className="text-2xl font-semibold tracking-tight text-copy-primary sm:text-3xl">
-                  Your architecture starts here.
-                </h2>
-                <p className="mx-auto max-w-lg text-sm leading-6 text-copy-muted sm:text-base">
-                  This space is ready for your system canvas, collaboration
-                  tools, and AI-guided design workflow.
-                </p>
-              </div>
-            </div>
+          <main className="workspace-canvas relative flex min-h-0 min-w-0 overflow-hidden rounded-2xl border border-surface-border">
+            <CanvasEditor roomId={activeProjectId} />
           </main>
           {isAiSidebarOpen && (
             <>

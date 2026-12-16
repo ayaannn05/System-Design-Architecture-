@@ -6,6 +6,8 @@ export interface ClerkIdentity {
   userId: string
   primaryEmail: string | null
   emails: string[]
+  displayName: string
+  avatarUrl: string
 }
 
 export interface AccessibleProject {
@@ -34,11 +36,19 @@ export async function getCurrentClerkIdentity(): Promise<ClerkIdentity | null> {
     ...(primaryEmail ? [primaryEmail] : []),
     ...verifiedEmails,
   ].map((email) => email.trim().toLowerCase())
+  const displayName =
+    user?.fullName ||
+    [user?.firstName, user?.lastName].filter(Boolean).join(" ") ||
+    user?.username ||
+    primaryEmail ||
+    userId
 
   return {
     userId,
     primaryEmail: primaryEmail?.trim().toLowerCase() ?? null,
     emails: [...new Set(emails)],
+    displayName,
+    avatarUrl: user?.imageUrl ?? "",
   }
 }
 

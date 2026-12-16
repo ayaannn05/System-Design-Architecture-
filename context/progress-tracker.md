@@ -4,11 +4,11 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- 09-share-dialog — collaborator sharing and access management are implemented
+- 11-base-canvas — the collaborative React Flow canvas foundation is implemented
 
 ## Current Goal
 
-- Prepare for canvas behavior and persistence feature units.
+- Continue with the remaining canvas behavior and persistence feature units.
 
 ## Completed
 
@@ -27,6 +27,8 @@ Update this file whenever the current phase, active feature, or implementation s
 - 07-wire-editor-home — replaced mock project state with server-fetched owned/shared projects, wired create/rename/delete mutations, aligned project and room IDs, validated project names, matched shared projects using verified email addresses, added workspace navigation, and streamed request-dependent data under Suspense
 - 08-editor-workspace-shell — added server-side Clerk and project access checks inside a Suspense boundary for Cache Components, a reusable project-access helper, the AccessDenied state, project-aware navigation highlighting, and a polished three-panel workspace shell with a truncating two-column navbar and AI panel closed by default
 - 09-share-dialog — added the screenshot-aligned share dialog with workspace-link copying and invite controls, an owner-and-collaborator access list with owner-only removal, Clerk profile enrichment for project members and owners, race-safe collaborator refreshes, and access checks across verified email addresses without adding a user table or schema changes
+- 10-liveblock-setup — defined typed cursor/thinking presence and user metadata, added a cached Liveblocks server client and stable cursor colors, and implemented a Clerk-authenticated room-token endpoint that verifies project access before creating private rooms and issuing scoped session tokens
+- 11-base-canvas — replaced the workspace placeholder with a typed React Flow canvas backed by Liveblocks room state, added room loading and connection-error states, and defined shared node and edge types
 
 ## In Progress
 
@@ -34,7 +36,7 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Next Up
 
-- Implement canvas behavior and persistence feature units from the feature specifications
+- Implement the remaining canvas behavior and persistence feature units from the feature specifications
 
 ## Open Questions
 
@@ -47,3 +49,4 @@ Update this file whenever the current phase, active feature, or implementation s
 ## Session Notes
 
 - Clerk base keys are configured in `.env.local`; sign-in and sign-up routes use `/sign-in` and `/sign-up` without inventing additional environment variable names
+- Configure `LIVEBLOCKS_SECRET_KEY` in the server environment for Liveblocks room authentication
