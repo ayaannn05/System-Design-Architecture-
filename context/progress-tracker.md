@@ -4,7 +4,7 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- 11-base-canvas — the collaborative React Flow canvas foundation is implemented
+- 14-node-editing and node connections — collaborative resizing, inline label editing, and hover-revealed connection handles are implemented
 
 ## Current Goal
 
@@ -29,6 +29,10 @@ Update this file whenever the current phase, active feature, or implementation s
 - 09-share-dialog — added the screenshot-aligned share dialog with workspace-link copying and invite controls, an owner-and-collaborator access list with owner-only removal, Clerk profile enrichment for project members and owners, race-safe collaborator refreshes, and access checks across verified email addresses without adding a user table or schema changes
 - 10-liveblock-setup — defined typed cursor/thinking presence and user metadata, added a cached Liveblocks server client and stable cursor colors, and implemented a Clerk-authenticated room-token endpoint that verifies project access before creating private rooms and issuing scoped session tokens
 - 11-base-canvas — replaced the workspace placeholder with a typed React Flow canvas backed by Liveblocks room state, added room loading and connection-error states, and defined shared node and edge types
+- 12-shape-panel — added a floating draggable shape toolbar, validated shape drag payloads, converted drop positions to React Flow coordinates, and rendered new custom canvas nodes with the default color and empty labels
+- 13-node-shape — rendered rectangle, pill, and circle nodes with CSS and diamond, hexagon, and cylinder nodes with scalable SVGs; selected nodes use brighter borders, and shape drags use a matching native preview image
+- 14-node-editing — added selected-node resize handles with minimum dimensions, centered double-click label editing, and shared updates through the existing Liveblocks node-change flow
+- Node connections — added subtle connection handles on all four sides of each node; connections use the existing loose-mode React Flow setup and Liveblocks edge sync
 
 ## In Progress
 
@@ -36,7 +40,7 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Next Up
 
-- Implement the remaining canvas behavior and persistence feature units from the feature specifications
+- Continue with the remaining canvas behavior and persistence feature units
 
 ## Open Questions
 
