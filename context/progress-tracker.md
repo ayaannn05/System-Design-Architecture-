@@ -4,11 +4,11 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- Prisma project persistence data layer complete
+- 06-project-apis — authenticated project CRUD routes complete
 
 ## Current Goal
 
-- Prepare for project and canvas behavior feature units.
+- Prepare for canvas behavior and persistence feature units.
 
 ## Completed
 
@@ -23,14 +23,15 @@ Update this file whenever the current phase, active feature, or implementation s
 - Refined the auth pages to a 50/50 desktop layout with a token-colored brand panel and explicit Geist Sans typography
 - 04-project-dailogs — added the editor home call to action, create/rename/delete dialogs, live slug preview, mock owned/shared projects, mobile sidebar backdrop, and readable, well-spaced dialog inputs; no API calls or persistence
 - 05-prisma — added the Project and ProjectCollaborator models, cached Prisma client singleton for Accelerate/direct PostgreSQL connections, and applied the initial project persistence migration
+- 06-project-apis — added authenticated project list/create/rename/delete routes, owner checks, and trimmed non-empty project names limited to 100 characters
 
 ## In Progress
 
-- Canvas behavior and persistence feature units remain to be implemented
+- None
 
 ## Next Up
 
-- Implement project APIs and future editor feature units from the feature specifications
+- Implement canvas behavior and persistence feature units from the feature specifications
 
 ## Open Questions
 
