@@ -4,23 +4,27 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- Not started
+- Design system foundation complete
 
 ## Current Goal
 
-- Define the immediate implementation goal here.
+- Maintain the implemented dark design-system foundation and prepare for the next product feature unit.
 
 ## Completed
 
-- None yet.
+- 01-design-system — configured shadcn/ui and Tailwind with the Ghost AI dark theme tokens
+- Installed shadcn primitives: Button, Card, Dialog, Input, Tabs, Textarea, and ScrollArea
+- Added `lucide-react`
+- Added reusable `lib/utils.ts` `cn()` helper
+- Added Geist Sans and Geist Mono to the root layout
 
 ## In Progress
 
-- None yet.
+- None
 
 ## Next Up
 
-- Add the next planned feature unit here.
+- Implement the next feature unit from the feature specifications.
 
 ## Open Questions
 
