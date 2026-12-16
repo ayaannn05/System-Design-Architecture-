@@ -18,7 +18,7 @@
 - `trigger` — Long-running background jobs: AI design generation and spec generation.
 - `lib` — Shared infrastructure: Prisma client, access control helpers, and utilities.
 - `components` — UI composition: canvas surfaces, sidebars, dialogs, and interactive elements.
-- `prisma` — Database schema and generated client output.
+- `prisma` — Database schema and migrations; generated client output lives in `app/generated/prisma`.
 - `data` — Legacy local directory. Not used for new artifacts.
 
 ## Storage Model
@@ -26,6 +26,8 @@
 - **Database**: metadata, ownership, relationships, and task run records.
 - **Vercel Blob**: generated artifacts — canvas snapshots at `canvas/{projectId}.json` and specs at `specs/{projectId}/{specId}.md`.
 - Project records, spec records, and task run records belong in PostgreSQL.
+- `prisma/schema.prisma` defines projects, project collaborators, generated specs, and AI task runs. Clerk user IDs are stored as strings rather than mirrored in a local user table.
+- The Prisma Client is generated into `app/generated/prisma`.
 - Canvas content and Markdown output are stored in and retrieved from Vercel Blob.
 - The blob URL is stored in the database (`canvasJsonPath`, `filePath`) as the reference to the artifact.
 
