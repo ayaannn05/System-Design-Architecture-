@@ -29,5 +29,9 @@ export interface CanvasNodeData extends Record<string, unknown> {
   shape: CanvasNodeShape
 }
 
+export interface CanvasEdgeData extends Record<string, unknown> {
+  label: string
+}
+
 export type canvasNode = Node<CanvasNodeData, "canvasNode">
-export type canvasEdge = Edge<Record<string, never>, "canvasEdge">
+export type canvasEdge = Edge<CanvasEdgeData, "canvasEdge">

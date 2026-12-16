@@ -4,20 +4,32 @@ import {
   ClientSideSuspense,
   LiveblocksProvider,
   RoomProvider,
+  useCanRedo,
+  useCanUndo,
   useErrorListener,
+  useRedo,
+  useUndo,
 } from "@liveblocks/react/suspense"
 import {
+  BaseEdge,
   Background,
   BackgroundVariant,
   ConnectionMode,
+  EdgeLabelRenderer,
   Handle,
+  MarkerType,
   MiniMap,
   NodeResizer,
+  NodeToolbar,
   Panel,
   Position,
   ReactFlow,
   ReactFlowProvider,
+  getSmoothStepPath,
   useReactFlow,
+  type EdgeProps,
+  type OnConnect,
+  type OnEdgesChange,
   type OnNodesChange,
   type NodeProps,
 } from "@xyflow/react"
@@ -28,6 +40,8 @@ import {
   Hexagon,
   Pill,
   RectangleHorizontal,
+  Redo2,
+  Undo2,
 } from "lucide-react"
 import {
   createContext,
@@ -36,8 +50,9 @@ import {
   useRef,
   useState,
   type ChangeEvent,
+  type CSSProperties,
   type DragEvent,
-  type KeyboardEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react"
 import { useLiveblocksFlow } from "@liveblocks/react-flow"
@@ -74,8 +89,15 @@ const NODE_TYPES = {
   canvasNode: CanvasNode,
 }
 
+const EDGE_TYPES = {
+  canvasEdge: CanvasEdge,
+}
+
 const CanvasNodeChangesContext =
   createContext<OnNodesChange<canvasNode> | null>(null)
+
+const CanvasEdgeChangesContext =
+  createContext<OnEdgesChange<canvasEdge> | null>(null)
 
 export function CanvasEditor({ roomId }: CanvasEditorProps) {
   return (
@@ -138,7 +160,6 @@ function CanvasFlowContent() {
     edges,
     onNodesChange,
     onEdgesChange,
-    onConnect,
     onDelete,
   } = useLiveblocksFlow<canvasNode, canvasEdge>({
     suspense: true,
@@ -146,7 +167,47 @@ function CanvasFlowContent() {
     edges: { initial: [] },
   })
   const { screenToFlowPosition } = useReactFlow<canvasNode, canvasEdge>()
+  const undo = useUndo()
+  const redo = useRedo()
+  const canUndo = useCanUndo()
+  const canRedo = useCanRedo()
   const nodeCounter = useRef(0)
+
+  useEffect(() => {
+    const handleHistoryShortcut = (event: KeyboardEvent) => {
+      const target = event.target
+      if (
+        target instanceof HTMLInputElement
+        || target instanceof HTMLTextAreaElement
+        || (target instanceof HTMLElement && target.isContentEditable)
+      ) {
+        return
+      }
+
+      const isModifierPressed = event.metaKey || event.ctrlKey
+      if (!isModifierPressed) {
+        return
+      }
+
+      const key = event.key.toLowerCase()
+      if (key === "z") {
+        event.preventDefault()
+        if (event.shiftKey) {
+          if (canRedo) {
+            redo()
+          }
+        } else if (canUndo) {
+          undo()
+        }
+      } else if (key === "y" && canRedo) {
+        event.preventDefault()
+        redo()
+      }
+    }
+
+    window.addEventListener("keydown", handleHistoryShortcut)
+    return () => window.removeEventListener("keydown", handleHistoryShortcut)
+  }, [canRedo, canUndo, redo, undo])
 
   const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault()
@@ -246,6 +307,31 @@ function CanvasFlowContent() {
     }
   }
 
+  const handleConnect: OnConnect = (connection) => {
+    if (!connection.source || !connection.target) {
+      return
+    }
+
+    const edgeId = `${connection.source}-${connection.sourceHandle ?? "none"}-${connection.target}-${connection.targetHandle ?? "none"}-${Date.now()}`
+    const newEdge: canvasEdge = {
+      id: edgeId,
+      type: "canvasEdge",
+      source: connection.source,
+      sourceHandle: connection.sourceHandle,
+      target: connection.target,
+      targetHandle: connection.targetHandle,
+      data: { label: "" },
+      markerEnd: {
+        type: MarkerType.ArrowClosed,
+        width: 16,
+        height: 16,
+        color: "var(--text-secondary)",
+      },
+    }
+
+    onEdgesChange([{ type: "add", item: newEdge }])
+  }
+
   return (
     <div
       className="h-full w-full"
@@ -253,17 +339,47 @@ function CanvasFlowContent() {
       onDrop={handleDrop}
     >
       <CanvasNodeChangesContext.Provider value={onNodesChange}>
+        <CanvasEdgeChangesContext.Provider value={onEdgesChange}>
         <ReactFlow<canvasNode, canvasEdge>
           nodes={nodes}
           edges={edges}
           nodeTypes={NODE_TYPES}
+          edgeTypes={EDGE_TYPES}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
-          onConnect={onConnect}
+          onConnect={handleConnect}
           onDelete={onDelete}
           connectionMode={ConnectionMode.Loose}
           fitView
         >
+          <Panel position="top-left" className="!m-4">
+            <div
+              aria-label="Canvas history"
+              role="toolbar"
+              className="nodrag nopan flex items-center gap-1 rounded-2xl border border-surface-border bg-elevated/95 p-1.5 shadow-2xl backdrop-blur-sm"
+            >
+              <button
+                type="button"
+                className="nodrag nopan flex size-9 items-center justify-center rounded-xl text-copy-secondary transition-colors hover:bg-subtle hover:text-copy-primary disabled:pointer-events-none disabled:opacity-40"
+                disabled={!canUndo}
+                onClick={undo}
+                aria-label="Undo"
+                title="Undo (Cmd+Z)"
+              >
+                <Undo2 className="size-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="nodrag nopan flex size-9 items-center justify-center rounded-xl text-copy-secondary transition-colors hover:bg-subtle hover:text-copy-primary disabled:pointer-events-none disabled:opacity-40"
+                disabled={!canRedo}
+                onClick={redo}
+                aria-label="Redo"
+                title="Redo (Cmd+Y)"
+              >
+                <Redo2 className="size-4" aria-hidden="true" />
+              </button>
+            </div>
+          </Panel>
           <MiniMap />
           <Background variant={BackgroundVariant.Dots} />
           <Panel position="bottom-center" className="!m-4">
@@ -292,6 +408,7 @@ function CanvasFlowContent() {
             </div>
           </Panel>
         </ReactFlow>
+        </CanvasEdgeChangesContext.Provider>
       </CanvasNodeChangesContext.Provider>
       {SHAPE_DEFINITIONS.map((definition) => (
         <div
@@ -356,7 +473,7 @@ function CanvasNode({ id, data, selected }: NodeProps<canvasNode>) {
     setIsEditing(true)
   }
 
-  const handleLabelKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+  const handleLabelKeyDown = (event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Escape") {
       event.preventDefault()
       event.stopPropagation()
@@ -364,8 +481,72 @@ function CanvasNode({ id, data, selected }: NodeProps<canvasNode>) {
     }
   }
 
+  const handleColorChange = (color: canvasNode["data"]["color"]) => {
+    const node = getNode(id)
+    if (!node) {
+      return
+    }
+
+    onNodesChange([
+      {
+        type: "replace",
+        id,
+        item: {
+          ...node,
+          data: { ...node.data, color },
+        },
+      },
+    ])
+  }
+
   return (
     <>
+      <NodeToolbar
+        isVisible={selected}
+        position={Position.Top}
+        offset={12}
+        className="nodrag nopan"
+        onPointerDown={(event) => event.stopPropagation()}
+      >
+        <div
+          aria-label="Node color"
+          role="toolbar"
+          className="nodrag nopan flex items-center gap-1.5 rounded-2xl border border-surface-border bg-elevated/95 p-1.5 shadow-2xl backdrop-blur-sm"
+          onPointerDown={(event) => event.stopPropagation()}
+          onMouseDown={(event) => event.stopPropagation()}
+        >
+          {NODE_COLORS.map((color) => {
+            const isActive =
+              data.color.background === color.background
+              && data.color.text === color.text
+
+            return (
+              <button
+                key={color.background}
+                type="button"
+                className="nodrag nopan size-7 rounded-full border-2 transition-[box-shadow,transform,border-color] duration-150 hover:scale-105 hover:shadow-[0_0_8px_var(--swatch-glow)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/70"
+                style={{
+                  backgroundColor: color.background,
+                  borderColor: isActive ? color.text : "var(--border-subtle)",
+                  boxShadow: isActive
+                    ? `0 0 0 2px ${color.text}, 0 0 10px ${color.text}`
+                    : undefined,
+                  "--swatch-glow": color.text,
+                } as CSSProperties}
+                aria-label={`Set node color to ${color.background}`}
+                aria-pressed={isActive}
+                title={`${color.background} / ${color.text}`}
+                onClick={(event) => {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  handleColorChange(color)
+                }}
+                onDoubleClick={(event) => event.stopPropagation()}
+              />
+            )
+          })}
+        </div>
+      </NodeToolbar>
       <NodeResizer
         isVisible={selected}
         minWidth={80}
@@ -424,27 +605,177 @@ function CanvasNode({ id, data, selected }: NodeProps<canvasNode>) {
           id="top"
           type="source"
           position={Position.Top}
-          className="!size-2 !border-2 !border-copy-primary !bg-copy-primary opacity-0 transition-opacity group-hover:opacity-100"
+          className="!size-2.5 !border-2 !border-elevated !bg-copy-primary opacity-0 transition-opacity group-hover:opacity-100"
         />
         <Handle
           id="right"
           type="source"
           position={Position.Right}
-          className="!size-2 !border-2 !border-copy-primary !bg-copy-primary opacity-0 transition-opacity group-hover:opacity-100"
+          className="!size-2.5 !border-2 !border-elevated !bg-copy-primary opacity-0 transition-opacity group-hover:opacity-100"
         />
         <Handle
           id="bottom"
           type="source"
           position={Position.Bottom}
-          className="!size-2 !border-2 !border-copy-primary !bg-copy-primary opacity-0 transition-opacity group-hover:opacity-100"
+          className="!size-2.5 !border-2 !border-elevated !bg-copy-primary opacity-0 transition-opacity group-hover:opacity-100"
         />
         <Handle
           id="left"
           type="source"
           position={Position.Left}
-          className="!size-2 !border-2 !border-copy-primary !bg-copy-primary opacity-0 transition-opacity group-hover:opacity-100"
+          className="!size-2.5 !border-2 !border-elevated !bg-copy-primary opacity-0 transition-opacity group-hover:opacity-100"
         />
       </div>
+    </>
+  )
+}
+
+function CanvasEdge({
+  id,
+  sourceX,
+  sourceY,
+  sourcePosition,
+  targetX,
+  targetY,
+  targetPosition,
+  markerEnd,
+  selected,
+  data,
+}: EdgeProps<canvasEdge>) {
+  const onEdgesChange = useContext(CanvasEdgeChangesContext)
+  const { getEdge } = useReactFlow<canvasNode, canvasEdge>()
+  const [isHovered, setIsHovered] = useState(false)
+  const [isEditing, setIsEditing] = useState(false)
+  const [draftLabel, setDraftLabel] = useState(data?.label ?? "")
+
+  useEffect(() => {
+    setDraftLabel(data?.label ?? "")
+  }, [data?.label])
+
+  if (!onEdgesChange) {
+    throw new Error("Canvas edge changes must be provided by CanvasFlowContent")
+  }
+
+  const [edgePath, labelX, labelY] = getSmoothStepPath({
+    sourceX,
+    sourceY,
+    sourcePosition,
+    targetX,
+    targetY,
+    targetPosition,
+    borderRadius: 0,
+  })
+
+  const isActive = selected || isHovered
+  const label = data?.label?.trim() ?? ""
+
+  const saveLabel = () => {
+    const edge = getEdge(id)
+    if (!edge) {
+      return
+    }
+
+    onEdgesChange([
+      {
+        type: "replace",
+        id,
+        item: {
+          ...edge,
+          data: { ...edge.data, label: draftLabel.trim() },
+        },
+      },
+    ])
+    setIsEditing(false)
+  }
+
+  const startEditing = () => {
+    setDraftLabel(label)
+    setIsEditing(true)
+  }
+
+  return (
+    <>
+      <BaseEdge
+        id={id}
+        path={edgePath}
+        markerEnd={markerEnd}
+        interactionWidth={20}
+        className="cursor-pointer"
+        style={{
+          stroke: isActive ? "var(--text-primary)" : "var(--text-secondary)",
+          strokeWidth: 1.5,
+          strokeOpacity: isActive ? 1 : 0.68,
+          strokeLinecap: "round",
+          strokeLinejoin: "round",
+          transition: "stroke 150ms ease, stroke-opacity 150ms ease",
+        }}
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
+        onDoubleClick={(event) => {
+          event.preventDefault()
+          event.stopPropagation()
+          startEditing()
+        }}
+      />
+      <EdgeLabelRenderer>
+        <div
+          className="nodrag nopan absolute"
+          style={{
+            transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+            pointerEvents: "all",
+          }}
+          onPointerDown={(event) => event.stopPropagation()}
+          onMouseDown={(event) => event.stopPropagation()}
+        >
+          {isEditing ? (
+            <input
+              className="nodrag nopan rounded-full border border-brand/60 bg-elevated px-2 py-1 text-center text-xs text-copy-primary outline-none"
+              style={{
+                width: `${Math.min(Math.max(draftLabel.length * 8 + 24, 48), 180)}px`,
+              }}
+              aria-label="Edit edge label"
+              value={draftLabel}
+              autoFocus
+              onChange={(event) => setDraftLabel(event.currentTarget.value)}
+              onBlur={saveLabel}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === "Escape") {
+                  event.preventDefault()
+                  event.stopPropagation()
+                  saveLabel()
+                }
+              }}
+              onDoubleClick={(event) => event.stopPropagation()}
+            />
+          ) : label ? (
+            <button
+              type="button"
+              className="nodrag nopan max-w-44 truncate rounded-full border border-surface-border bg-elevated px-2 py-1 text-xs text-copy-secondary shadow-sm"
+              onDoubleClick={(event) => {
+                event.preventDefault()
+                event.stopPropagation()
+                startEditing()
+              }}
+              onPointerDown={(event) => event.stopPropagation()}
+            >
+              {label}
+            </button>
+          ) : isActive ? (
+            <button
+              type="button"
+              className="nodrag nopan rounded-full border border-dashed border-border-subtle bg-elevated/80 px-2 py-1 text-[0.65rem] text-copy-faint"
+              onDoubleClick={(event) => {
+                event.preventDefault()
+                event.stopPropagation()
+                startEditing()
+              }}
+              onPointerDown={(event) => event.stopPropagation()}
+            >
+              Add label
+            </button>
+          ) : null}
+        </div>
+      </EdgeLabelRenderer>
     </>
   )
 }

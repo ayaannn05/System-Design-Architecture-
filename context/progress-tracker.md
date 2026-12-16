@@ -4,7 +4,7 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- 14-node-editing and node connections — collaborative resizing, inline label editing, and hover-revealed connection handles are implemented
+- Canvas history — Liveblocks undo/redo is available from toolbar controls and Cmd/Ctrl shortcuts
 
 ## Current Goal
 
@@ -33,6 +33,9 @@ Update this file whenever the current phase, active feature, or implementation s
 - 13-node-shape — rendered rectangle, pill, and circle nodes with CSS and diamond, hexagon, and cylinder nodes with scalable SVGs; selected nodes use brighter borders, and shape drags use a matching native preview image
 - 14-node-editing — added selected-node resize handles with minimum dimensions, centered double-click label editing, and shared updates through the existing Liveblocks node-change flow
 - Node connections — added subtle connection handles on all four sides of each node; connections use the existing loose-mode React Flow setup and Liveblocks edge sync
+- 15-node-color-toolbar — added a floating eight-swatch toolbar for selected nodes, with active selection rings, text-color hover glows, drag/pan guards, and Liveblocks node replace updates for background/text color pairs
+- 16-edge-behavior — added a custom right-angle edge renderer with arrows, dim/rest and bright/active states, a wider interaction target, four-side subtle node handles, and EdgeLabelRenderer-based inline labels saved through collaborative edge updates
+- Canvas history — added undo/redo controls and Cmd/Ctrl+Z plus Cmd/Ctrl+Y shortcuts using Liveblocks collaborative room history
 
 ## In Progress
 
