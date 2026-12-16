@@ -4,11 +4,11 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- Authentication UI refinement complete
+- Project dialogs and editor home UI complete
 
 ## Current Goal
 
-- Maintain the authentication and editor foundation and prepare for project data and canvas feature units.
+- Prepare for project persistence and canvas behavior feature units.
 
 ## Completed
 
@@ -21,14 +21,15 @@ Update this file whenever the current phase, active feature, or implementation s
 - Confirmed the existing shadcn Dialog primitives support title, description, header, and footer patterns
 - 03-auth — installed `@clerk/ui`, wrapped the app in `ClerkProvider`, added public sign-in/sign-up routes, protected `/editor`, redirected `/` by auth state, and added `UserButton` to the editor navbar
 - Refined the auth pages to a 50/50 desktop layout with a token-colored brand panel and explicit Geist Sans typography
+- 04-project-dailogs — added the editor home call to action, create/rename/delete dialogs, live slug preview, mock owned/shared projects, mobile sidebar backdrop, and readable, well-spaced dialog inputs; no API calls or persistence
 
 ## In Progress
 
-- Project creation, persistence, and canvas behavior remain unimplemented as specified
+- Project persistence and canvas behavior remain unimplemented as specified
 
 ## Next Up
 
-- Implement project creation and future editor feature units from the feature specifications
+- Implement project persistence and future editor feature units from the feature specifications
 
 ## Open Questions
 
