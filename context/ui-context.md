@@ -95,8 +95,9 @@ shadcn/ui on top of Tailwind. No custom design system. Components live in `compo
 
 ## Layout Patterns
 
-- Editor workspace: full-viewport layout — floating sidebar overlay on the left, center canvas, slide-over AI sidebar on the right.
-- Sidebars: floating overlay with dark semi-transparent background and subtle border.
+- Editor workspace: full-viewport layout — framed project panel on the left, atmospheric center canvas, and framed AI Copilot panel on the right.
+- Workspace panels: rounded dark surfaces with subtle borders and restrained shadows; on narrow screens, side panels open as overlays.
+- Editor home sidebars: floating overlays with dark semi-transparent backgrounds and subtle borders.
 - Modals and dialogs: centered overlay, `rounded-3xl`, dark background with backdrop blur.
 - Navbar: top bar with dark background and bottom border.
 

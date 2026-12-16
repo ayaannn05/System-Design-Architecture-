@@ -111,3 +111,35 @@
     font-family: var(--font-geist-sans), sans-serif;
   }
 }
+
+.workspace-canvas {
+  isolation: isolate;
+  background:
+    radial-gradient(
+      ellipse at 38% 0%,
+      color-mix(in srgb, var(--accent-primary) 11%, transparent),
+      transparent 48%
+    ),
+    radial-gradient(
+      ellipse at 100% 100%,
+      color-mix(in srgb, var(--accent-ai) 13%, transparent),
+      transparent 36%
+    ),
+    var(--bg-base);
+}
+
+.workspace-canvas-grid {
+  background-image:
+    linear-gradient(
+      to right,
+      color-mix(in srgb, var(--border-default) 34%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--border-default) 34%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 4rem 4rem;
+  mask-image: linear-gradient(to bottom, black 0%, black 70%, transparent 100%);
+}
