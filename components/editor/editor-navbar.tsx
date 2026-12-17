@@ -1,16 +1,21 @@
 "use client"
 
 import {
+  Check,
+  LayoutTemplate,
+  LoaderCircle,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRightClose,
   PanelRightOpen,
   Share2,
   Sparkles,
+  TriangleAlert,
 } from "lucide-react"
 import { UserButton } from "@clerk/nextjs"
 
 import { Button } from "@/components/ui/button"
+import type { CanvasSaveStatus } from "@/hooks/use-canvas-autosave"
 import { cn } from "@/lib/utils"
 
 interface EditorNavbarProps {
@@ -21,6 +26,10 @@ interface EditorNavbarProps {
   onToggleAiSidebar?: () => void
   workspace?: boolean
   onShare?: () => void
+  onOpenTemplates?: () => void
+  canvasSaveStatus?: CanvasSaveStatus
+  canvasSaveError?: string | null
+  onSaveCanvas?: () => void
 }
 
 export function EditorNavbar({
@@ -31,6 +40,10 @@ export function EditorNavbar({
   onToggleAiSidebar,
   workspace = false,
   onShare,
+  onOpenTemplates,
+  canvasSaveStatus = "saved",
+  canvasSaveError,
+  onSaveCanvas,
 }: EditorNavbarProps) {
   return (
     <header
@@ -78,6 +91,45 @@ export function EditorNavbar({
       <div className="flex items-center justify-end gap-1">
         {projectName && (
           <>
+            {onOpenTemplates && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={onOpenTemplates}
+                className="text-copy-muted"
+              >
+                <LayoutTemplate className="size-4" />
+                Templates
+              </Button>
+            )}
+            {workspace && onSaveCanvas && (
+              <Button
+                type="button"
+                variant="default"
+                size="sm"
+                onClick={onSaveCanvas}
+                aria-label={`Save canvas${canvasSaveError ? `: ${canvasSaveError}` : ""}`}
+                title={canvasSaveError ?? `Canvas ${canvasSaveStatus}`}
+                className="gap-1.5 bg-brand text-primary-foreground hover:bg-brand/90"
+              >
+                {canvasSaveStatus === "saving" ? (
+                  <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                ) : canvasSaveStatus === "error" ? (
+                  <TriangleAlert className="size-4 text-state-error" aria-hidden="true" />
+                ) : (
+                  <Check className="size-4 text-state-success" aria-hidden="true" />
+                )}
+                Save
+                <span aria-live="polite" className="text-xs text-copy-muted">
+                  {canvasSaveStatus === "saving"
+                    ? "Saving"
+                    : canvasSaveStatus === "error"
+                      ? "Error"
+                      : "Saved"}
+                </span>
+              </Button>
+            )}
             {onShare && (
               <Button
                 type="button"

@@ -1,7 +1,7 @@
 "use client"
 
-import { Bot, Plus, Sparkles } from "lucide-react"
-import { useState } from "react"
+import { Plus } from "lucide-react"
+import { useCallback, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 
 import { Button } from "@/components/ui/button"
@@ -10,7 +10,11 @@ import { ProjectDialogs } from "@/components/editor/project-dialogs"
 import { ProjectShareDialog } from "@/components/editor/project-share-dialog"
 import { ProjectSidebar } from "@/components/editor/project-sidebar"
 import { CanvasEditor } from "@/components/editor/canvas-editor"
+import { StarterTemplatesModal } from "@/components/editor/starter-templates-modal"
+import { AiSidebar } from "@/components/editor/ai-sidebar"
+import type { CanvasTemplate } from "@/components/editor/starter-templates"
 import { useProjectActions } from "@/hooks/use-project-actions"
+import type { CanvasSaveStatus } from "@/hooks/use-canvas-autosave"
 import { cn } from "@/lib/utils"
 import type { ProjectListItem } from "@/lib/project-data"
 
@@ -33,6 +37,21 @@ export function Editor({
   const [isSidebarOpen, setIsSidebarOpen] = useState(true)
   const [isAiSidebarOpen, setIsAiSidebarOpen] = useState(false)
   const [isShareDialogOpen, setIsShareDialogOpen] = useState(false)
+  const [isTemplatesModalOpen, setIsTemplatesModalOpen] = useState(false)
+  const [canvasSaveStatus, setCanvasSaveStatus] =
+    useState<CanvasSaveStatus>("saved")
+  const [canvasSaveError, setCanvasSaveError] = useState<string | null>(null)
+  const canvasSaveRef = useRef<(() => void) | null>(null)
+  const [templateImportRequest, setTemplateImportRequest] = useState<{
+    template: CanvasTemplate
+    requestId: number
+  } | null>(null)
+  const registerCanvasSave = useCallback(
+    (saveNow: (() => void) | null) => {
+      canvasSaveRef.current = saveNow
+    },
+    []
+  )
   const projectActions = useProjectActions({
     ownedProjects,
     sharedProjects,
@@ -58,6 +77,10 @@ export function Editor({
         }
         workspace={Boolean(activeProjectName)}
         onShare={() => setIsShareDialogOpen(true)}
+        onOpenTemplates={() => setIsTemplatesModalOpen(true)}
+        canvasSaveStatus={canvasSaveStatus}
+        canvasSaveError={canvasSaveError}
+        onSaveCanvas={() => canvasSaveRef.current?.()}
       />
       {activeProjectName && activeProjectId ? (
         <div
@@ -85,7 +108,14 @@ export function Editor({
             workspace
           />
           <main className="workspace-canvas relative flex min-h-0 min-w-0 overflow-hidden rounded-2xl border border-surface-border">
-            <CanvasEditor roomId={activeProjectId} />
+            <CanvasEditor
+              key={activeProjectId}
+              roomId={activeProjectId}
+              onSaveStatusChange={setCanvasSaveStatus}
+              onSaveErrorChange={setCanvasSaveError}
+              onRegisterSave={registerCanvasSave}
+              templateImportRequest={templateImportRequest}
+            />
           </main>
           {isAiSidebarOpen && (
             <>
@@ -95,45 +125,7 @@ export function Editor({
                 onClick={() => setIsAiSidebarOpen(false)}
                 aria-label="Close AI Copilot panel"
               />
-              <aside
-                aria-label="AI Copilot"
-                className="absolute inset-y-0 right-0 z-40 flex w-[min(20rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border border-surface-border bg-surface shadow-2xl lg:relative lg:inset-auto lg:z-auto lg:w-auto lg:shadow-none"
-              >
-                <div className="flex h-14 shrink-0 items-center justify-between border-b border-surface-border px-4">
-                  <div>
-                    <h2 className="text-sm font-medium text-copy-primary">
-                      AI Copilot
-                    </h2>
-                    <p className="text-xs text-copy-muted">Placeholder panel</p>
-                  </div>
-                  <Sparkles className="size-4 text-ai-text" />
-                </div>
-                <div className="flex min-h-0 flex-1 flex-col justify-between gap-5 p-4">
-                  <div className="flex items-start gap-3 rounded-2xl border border-surface-border bg-elevated/70 p-4">
-                    <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-ai/15 text-ai-text">
-                      <Bot className="size-4" />
-                    </div>
-                    <div className="space-y-1">
-                      <h3 className="text-sm font-medium text-copy-primary">
-                        Chat surface pending
-                      </h3>
-                      <p className="text-xs leading-5 text-copy-muted">
-                        The panel is ready for AI chat. Messaging and
-                        generation are not part of this workspace shell.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="rounded-2xl border border-dashed border-border-subtle bg-base/60 p-4">
-                    <p className="mb-2 text-[0.65rem] font-semibold uppercase tracking-[0.22em] text-copy-faint">
-                      Future hooks
-                    </p>
-                    <p className="text-sm leading-6 text-copy-muted">
-                      Prompt composer, run status, and architecture guidance
-                      will attach to this sidebar.
-                    </p>
-                  </div>
-                </div>
-              </aside>
+              <AiSidebar onClose={() => setIsAiSidebarOpen(false)} />
             </>
           )}
         </div>
@@ -183,12 +175,24 @@ export function Editor({
         onDelete={projectActions.deleteProject}
       />
       {activeProjectId && (
-        <ProjectShareDialog
-          projectId={activeProjectId}
-          isOwner={activeProjectOwner}
-          open={isShareDialogOpen}
-          onOpenChange={setIsShareDialogOpen}
-        />
+        <>
+          <ProjectShareDialog
+            projectId={activeProjectId}
+            isOwner={activeProjectOwner}
+            open={isShareDialogOpen}
+            onOpenChange={setIsShareDialogOpen}
+          />
+          <StarterTemplatesModal
+            open={isTemplatesModalOpen}
+            onOpenChange={setIsTemplatesModalOpen}
+            onImport={(template) =>
+              setTemplateImportRequest({
+                template,
+                requestId: Date.now(),
+              })
+            }
+          />
+        </>
       )}
     </div>
   )

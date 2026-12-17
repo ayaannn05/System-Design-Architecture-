@@ -4,11 +4,11 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- Canvas history — Liveblocks undo/redo is available from toolbar controls and Cmd/Ctrl shortcuts
+- Canvas interaction fixes complete — toolbar deletion and cursor-centered shape drops are implemented
 
 ## Current Goal
 
-- Continue with the remaining canvas behavior and persistence feature units.
+- Continue with the design-agent API and logic feature units.
 
 ## Completed
 
@@ -32,10 +32,16 @@ Update this file whenever the current phase, active feature, or implementation s
 - 12-shape-panel — added a floating draggable shape toolbar, validated shape drag payloads, converted drop positions to React Flow coordinates, and rendered new custom canvas nodes with the default color and empty labels
 - 13-node-shape — rendered rectangle, pill, and circle nodes with CSS and diamond, hexagon, and cylinder nodes with scalable SVGs; selected nodes use brighter borders, and shape drags use a matching native preview image
 - 14-node-editing — added selected-node resize handles with minimum dimensions, centered double-click label editing, and shared updates through the existing Liveblocks node-change flow
+- Canvas interaction fixes — node toolbar deletion uses Liveblocks' delete mutation, and shape drops center nodes on the cursor with React Flow coordinate conversion
 - Node connections — added subtle connection handles on all four sides of each node; connections use the existing loose-mode React Flow setup and Liveblocks edge sync
 - 15-node-color-toolbar — added a floating eight-swatch toolbar for selected nodes, with active selection rings, text-color hover glows, drag/pan guards, and Liveblocks node replace updates for background/text color pairs
 - 16-edge-behavior — added a custom right-angle edge renderer with arrows, dim/rest and bright/active states, a wider interaction target, four-side subtle node handles, and EdgeLabelRenderer-based inline labels saved through collaborative edge updates
 - Canvas history — added undo/redo controls and Cmd/Ctrl+Z plus Cmd/Ctrl+Y shortcuts using Liveblocks collaborative room history
+- 18-starter-templates — added a three-template starter library, lightweight fixed-size diagram previews, an import dialog, navbar entry, and collaborative canvas replacement with fit-to-view behavior
+- Starter template UI refinement — removed the inherited dialog width cap, fixed template description text-color/font-size collisions, and added responsive auto-fit cards with readable previews and import actions
+- 19-presence-avatars-cursors — added canvas-only collaborator avatars with Clerk self rendering, five-avatar overflow, initials/photo fallbacks, live cursor presence broadcasting, and cursor overlays for remote participants
+- 20-ai-sidebar-shell — separated the AI workspace into a component with Architect and Specs tabs, starter prompts, a local chat message shell, and a demo spec card
+- 21-canvas-autosave — added authenticated save/load routes using private Vercel Blob snapshots, reused `Project.canvasJsonPath`, debounced canvas saves, restored snapshots only into empty rooms, surfaced storage errors, and added an explicit Save button
 
 ## In Progress
 
@@ -43,7 +49,7 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Next Up
 
-- Continue with the remaining canvas behavior and persistence feature units
+- 22-design-agent-api and 23-design-agent-logic
 
 ## Open Questions
 
@@ -57,3 +63,4 @@ Update this file whenever the current phase, active feature, or implementation s
 
 - Clerk base keys are configured in `.env.local`; sign-in and sign-up routes use `/sign-in` and `/sign-up` without inventing additional environment variable names
 - Configure `LIVEBLOCKS_SECRET_KEY` in the server environment for Liveblocks room authentication
+- Configure `BLOB_READ_WRITE_TOKEN` for private Vercel Blob canvas snapshots

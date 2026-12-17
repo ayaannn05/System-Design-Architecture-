@@ -1,0 +1,249 @@
+"use client"
+
+import {
+  Bot,
+  Download,
+  FileText,
+  Send,
+  Sparkles,
+  X,
+} from "lucide-react"
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react"
+
+import { Button } from "@/components/ui/button"
+import { ScrollArea } from "@/components/ui/scroll-area"
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs"
+import { Textarea } from "@/components/ui/textarea"
+
+interface AiSidebarProps {
+  onClose: () => void
+}
+
+interface ChatMessage {
+  id: number
+  role: "user" | "assistant"
+  content: string
+}
+
+const STARTER_PROMPTS = [
+  "Design an e-commerce backend",
+  "Create a chat app architecture",
+  "Build a CI/CD pipeline",
+] as const
+
+export function AiSidebar({ onClose }: AiSidebarProps) {
+  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [draft, setDraft] = useState("")
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    const textarea = textareaRef.current
+    if (!textarea) {
+      return
+    }
+
+    textarea.style.height = "72px"
+    const nextHeight = Math.min(textarea.scrollHeight, 160)
+    textarea.style.height = `${Math.max(nextHeight, 72)}px`
+  }, [draft])
+
+  const submitMessage = (message = draft) => {
+    const trimmedMessage = message.trim()
+    if (!trimmedMessage) {
+      return
+    }
+
+    setMessages((currentMessages) => [
+      ...currentMessages,
+      {
+        id: Date.now(),
+        role: "user",
+        content: trimmedMessage,
+      },
+    ])
+    setDraft("")
+  }
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault()
+      submitMessage()
+    }
+  }
+
+  return (
+    <aside
+      aria-label="AI Workspace"
+      className="absolute inset-y-0 right-0 z-40 flex w-[min(20rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border border-surface-border bg-base/95 shadow-2xl transition-transform duration-300 ease-out lg:relative lg:inset-auto lg:z-auto lg:w-auto lg:shadow-none"
+    >
+      <header className="flex h-14 shrink-0 items-center justify-between border-b border-surface-border px-4">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-accent-dim text-ai-text">
+            <Bot className="size-4" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="truncate text-sm font-medium text-copy-primary">
+              AI Workspace
+            </h2>
+            <p className="truncate text-xs text-copy-muted">
+              Collaborate with Ghost AI
+            </p>
+          </div>
+        </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={onClose}
+          aria-label="Close AI Workspace"
+        >
+          <X className="size-4" />
+        </Button>
+      </header>
+
+      <Tabs
+        defaultValue="architect"
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        <TabsList
+          variant="default"
+          className="mx-3 mt-3 grid h-9 w-[calc(100%-1.5rem)] grid-cols-2 rounded-xl bg-subtle p-1"
+        >
+          <TabsTrigger
+            value="architect"
+            className="h-7 rounded-lg text-xs text-copy-muted data-active:bg-accent-dim data-active:text-brand"
+          >
+            AI Architect
+          </TabsTrigger>
+          <TabsTrigger
+            value="specs"
+            className="h-7 rounded-lg text-xs text-copy-muted data-active:bg-accent-dim data-active:text-brand"
+          >
+            Specs
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent
+          value="architect"
+          className="flex min-h-0 flex-1 flex-col outline-none"
+        >
+          <ScrollArea className="min-h-0 flex-1 px-3 py-4">
+            {messages.length === 0 ? (
+              <div className="flex min-h-full flex-col items-center justify-center px-3 py-8 text-center">
+                <span className="mb-3 flex size-11 items-center justify-center rounded-2xl border border-surface-border bg-elevated text-ai-text">
+                  <Sparkles className="size-5" aria-hidden="true" />
+                </span>
+                <h3 className="text-sm font-medium text-copy-primary">
+                  Start an architecture
+                </h3>
+                <p className="mt-1 max-w-[15rem] text-xs leading-5 text-copy-muted">
+                  Describe a system and collaborate with Ghost AI to map it out.
+                </p>
+                <div className="mt-4 flex w-full flex-col items-start gap-2">
+                  {STARTER_PROMPTS.map((prompt) => (
+                    <button
+                      type="button"
+                      key={prompt}
+                      onClick={() => submitMessage(prompt)}
+                      className="w-full rounded-full bg-subtle px-3 py-2 text-left text-xs text-ai-text transition-colors hover:bg-elevated"
+                    >
+                      {prompt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {messages.map((message) => (
+                  <div
+                    key={message.id}
+                    className={message.role === "user"
+                      ? "ml-auto max-w-[85%] rounded-2xl border-2 border-brand/50 bg-accent-dim px-3 py-2 text-sm text-copy-primary"
+                      : "mr-auto max-w-[85%] rounded-2xl border border-surface-border bg-elevated px-3 py-2 text-sm text-ai-text"}
+                  >
+                    {message.content}
+                  </div>
+                ))}
+              </div>
+            )}
+          </ScrollArea>
+
+          <div className="shrink-0 border-t border-surface-border p-3">
+            <div className="relative">
+              <Textarea
+                ref={textareaRef}
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder="Ask Ghost AI..."
+                aria-label="Message Ghost AI"
+                className="max-h-40 min-h-[72px] resize-none rounded-2xl border-surface-border bg-elevated/70 pr-12 pb-3 text-copy-primary caret-copy-primary placeholder:text-copy-muted"
+                style={{ height: "72px" }}
+              />
+              <Button
+                type="button"
+                size="icon"
+                onClick={() => submitMessage()}
+                disabled={!draft.trim()}
+                aria-label="Send message"
+                className="absolute right-2 bottom-2 size-8 rounded-xl bg-ai text-white hover:bg-ai/90"
+              >
+                <Send className="size-4" />
+              </Button>
+            </div>
+          </div>
+        </TabsContent>
+
+        <TabsContent
+          value="specs"
+          className="flex min-h-0 flex-1 flex-col px-3 py-4"
+        >
+          <Button
+            type="button"
+            className="h-9 w-full rounded-xl bg-ai text-white hover:bg-ai/90"
+          >
+            <Sparkles className="size-4" />
+            Generate Spec
+          </Button>
+
+          <div className="mt-4 rounded-2xl border border-surface-border bg-elevated p-3">
+            <div className="flex items-start gap-3">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-surface-border bg-subtle text-ai-text">
+                <FileText className="size-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h3 className="truncate text-sm font-medium text-copy-primary">
+                  Architecture Spec
+                </h3>
+                <p className="mt-1 line-clamp-2 text-xs leading-5 text-copy-muted">
+                  System components, service boundaries, data flows, and
+                  operational considerations.
+                </p>
+              </div>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled
+              className="mt-3 w-full"
+            >
+              <Download className="size-4" />
+              Download
+            </Button>
+          </div>
+        </TabsContent>
+      </Tabs>
+    </aside>
+  )
+}

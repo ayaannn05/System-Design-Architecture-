@@ -9,7 +9,10 @@ import {
   useErrorListener,
   useRedo,
   useUndo,
+  useMyPresence,
+  useOthers,
 } from "@liveblocks/react/suspense"
+import { useUser, UserButton } from "@clerk/nextjs"
 import {
   BaseEdge,
   Background,
@@ -27,6 +30,7 @@ import {
   ReactFlowProvider,
   getSmoothStepPath,
   useReactFlow,
+  useViewport,
   type EdgeProps,
   type OnConnect,
   type OnEdgesChange,
@@ -41,11 +45,13 @@ import {
   Pill,
   RectangleHorizontal,
   Redo2,
+  Trash2,
   Undo2,
 } from "lucide-react"
 import {
   createContext,
   useContext,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -53,6 +59,7 @@ import {
   type CSSProperties,
   type DragEvent,
   type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from "react"
 import { useLiveblocksFlow } from "@liveblocks/react-flow"
@@ -64,9 +71,22 @@ import {
   type canvasEdge,
   type canvasNode,
 } from "@/types/canvas"
+import { isCanvasSnapshot } from "@/lib/canvas-snapshot"
+import {
+  useCanvasAutosave,
+  type CanvasSaveStatus,
+} from "@/hooks/use-canvas-autosave"
+import type { CanvasTemplate } from "@/components/editor/starter-templates"
 
 interface CanvasEditorProps {
   roomId: string
+  onSaveStatusChange: (status: CanvasSaveStatus) => void
+  onSaveErrorChange: (message: string | null) => void
+  onRegisterSave: (saveNow: (() => void) | null) => void
+  templateImportRequest?: {
+    template: CanvasTemplate
+    requestId: number
+  } | null
 }
 
 interface ShapeDefinition {
@@ -99,16 +119,71 @@ const CanvasNodeChangesContext =
 const CanvasEdgeChangesContext =
   createContext<OnEdgesChange<canvasEdge> | null>(null)
 
-export function CanvasEditor({ roomId }: CanvasEditorProps) {
+const CanvasNodeDeleteContext =
+  createContext<((nodeId: string) => void) | null>(null)
+
+function CollaboratorAvatar({
+  name,
+  avatarUrl,
+  cursorColor,
+}: {
+  name: string
+  avatarUrl: string
+  cursorColor: string
+}) {
+  const [imageFailed, setImageFailed] = useState(false)
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("") || "?"
+
+  return (
+    <span
+      role="img"
+      aria-label={name}
+      title={name}
+      className="relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-elevated bg-subtle text-xs font-semibold text-copy-primary ring-1 ring-border-subtle"
+      style={{ borderColor: cursorColor }}
+    >
+      {avatarUrl && !imageFailed ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={avatarUrl}
+          alt=""
+          className="size-full object-cover"
+          onError={() => setImageFailed(true)}
+        />
+      ) : (
+        initials
+      )}
+    </span>
+  )
+}
+
+export function CanvasEditor({
+  roomId,
+  onSaveStatusChange,
+  onSaveErrorChange,
+  onRegisterSave,
+  templateImportRequest,
+}: CanvasEditorProps) {
   return (
     <LiveblocksProvider authEndpoint="/api/liveblocks-auth">
       <RoomProvider
         id={roomId}
-        initialPresence={{ cursor: null, isThinking: false }}
+        initialPresence={{ cursor: null, thinking: false }}
       >
         <CanvasRoom>
           <ClientSideSuspense fallback={<CanvasLoading />}>
-            <CanvasFlow />
+            <CanvasFlow
+              roomId={roomId}
+              onSaveStatusChange={onSaveStatusChange}
+              onSaveErrorChange={onSaveErrorChange}
+              onRegisterSave={onRegisterSave}
+              templateImportRequest={templateImportRequest}
+            />
           </ClientSideSuspense>
         </CanvasRoom>
       </RoomProvider>
@@ -146,15 +221,51 @@ function CanvasRoom({ children }: { children: ReactNode }) {
   return children
 }
 
-function CanvasFlow() {
+function CanvasFlow({
+  roomId,
+  onSaveStatusChange,
+  onSaveErrorChange,
+  onRegisterSave,
+  templateImportRequest,
+}: {
+  roomId: string
+  onSaveStatusChange: (status: CanvasSaveStatus) => void
+  onSaveErrorChange: (message: string | null) => void
+  onRegisterSave: (saveNow: (() => void) | null) => void
+  templateImportRequest?: {
+    template: CanvasTemplate
+    requestId: number
+  } | null
+}) {
   return (
     <ReactFlowProvider>
-      <CanvasFlowContent />
+      <CanvasFlowContent
+        roomId={roomId}
+        onSaveStatusChange={onSaveStatusChange}
+        onSaveErrorChange={onSaveErrorChange}
+        onRegisterSave={onRegisterSave}
+        templateImportRequest={templateImportRequest}
+      />
     </ReactFlowProvider>
   )
 }
 
-function CanvasFlowContent() {
+function CanvasFlowContent({
+  roomId,
+  onSaveStatusChange,
+  onSaveErrorChange,
+  onRegisterSave,
+  templateImportRequest,
+}: {
+  roomId: string
+  onSaveStatusChange: (status: CanvasSaveStatus) => void
+  onSaveErrorChange: (message: string | null) => void
+  onRegisterSave: (saveNow: (() => void) | null) => void
+  templateImportRequest?: {
+    template: CanvasTemplate
+    requestId: number
+  } | null
+}) {
   const {
     nodes,
     edges,
@@ -166,12 +277,137 @@ function CanvasFlowContent() {
     nodes: { initial: [] },
     edges: { initial: [] },
   })
-  const { screenToFlowPosition } = useReactFlow<canvasNode, canvasEdge>()
+  const { screenToFlowPosition, fitView } =
+    useReactFlow<canvasNode, canvasEdge>()
+  const viewport = useViewport()
   const undo = useUndo()
   const redo = useRedo()
   const canUndo = useCanUndo()
   const canRedo = useCanRedo()
   const nodeCounter = useRef(0)
+  const lastTemplateRequestId = useRef<number | null>(null)
+  const { user } = useUser()
+  const [, updateMyPresence] = useMyPresence()
+  const others = useOthers()
+  const collaborators = others.filter((other) => other.id !== user?.id)
+  const [canvasReady, setCanvasReady] = useState(false)
+  const [canvasLoadError, setCanvasLoadError] = useState<string | null>(null)
+  const autosave = useCanvasAutosave({
+    projectId: roomId,
+    nodes,
+    edges,
+    enabled:
+      (canvasReady || nodes.length > 0 || edges.length > 0) &&
+      canvasLoadError === null,
+  })
+  const deleteNode = useCallback(
+    (nodeId: string) => {
+      const node = nodes.find((item) => item.id === nodeId)
+      if (!node) {
+        return
+      }
+
+      const connectedEdges = edges.filter(
+        (edge) => edge.source === nodeId || edge.target === nodeId
+      )
+      onDelete({ nodes: [node], edges: connectedEdges })
+    },
+    [edges, nodes, onDelete]
+  )
+
+  useEffect(() => {
+    let cancelled = false
+
+    if (nodes.length > 0 || edges.length > 0) {
+      return () => {
+        cancelled = true
+      }
+    }
+
+    const loadSavedCanvas = async () => {
+      const response = await fetch(`/api/projects/${roomId}/canvas`, {
+        cache: "no-store",
+      })
+
+      let responseBody: unknown
+      try {
+        responseBody = await response.json()
+      } catch {
+        throw new Error(`Canvas load failed (${response.status})`)
+      }
+
+      if (!response.ok) {
+        const message =
+          typeof responseBody === "object" &&
+          responseBody !== null &&
+          "error" in responseBody &&
+          typeof responseBody.error === "string"
+            ? responseBody.error
+            : `Canvas load failed (${response.status})`
+        throw new Error(message)
+      }
+
+      if (
+        typeof responseBody !== "object" ||
+        responseBody === null ||
+        !("canvas" in responseBody)
+      ) {
+        throw new Error("Canvas response has an invalid format")
+      }
+
+      const savedCanvas = responseBody.canvas
+      if (savedCanvas !== null && !isCanvasSnapshot(savedCanvas)) {
+        throw new Error("Saved canvas has an invalid format")
+      }
+
+      if (cancelled) {
+        return
+      }
+
+      if (isCanvasSnapshot(savedCanvas)) {
+        if (savedCanvas.nodes.length > 0) {
+          onNodesChange(
+            savedCanvas.nodes.map((item) => ({ type: "add", item }))
+          )
+        }
+        if (savedCanvas.edges.length > 0) {
+          onEdgesChange(
+            savedCanvas.edges.map((item) => ({ type: "add", item }))
+          )
+        }
+      }
+
+      setCanvasLoadError(null)
+      setCanvasReady(true)
+    }
+
+    void loadSavedCanvas().catch((error: unknown) => {
+      if (!cancelled) {
+        setCanvasLoadError(
+          error instanceof Error
+            ? error.message
+            : "Saved canvas could not be loaded"
+        )
+      }
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [edges, nodes, onEdgesChange, onNodesChange, roomId])
+
+  useEffect(() => {
+    onRegisterSave(autosave.saveNow)
+    return () => onRegisterSave(null)
+  }, [autosave.saveNow, onRegisterSave])
+
+  useEffect(() => {
+    onSaveStatusChange(canvasLoadError ? "error" : autosave.status)
+  }, [autosave.status, canvasLoadError, onSaveStatusChange])
+
+  useEffect(() => {
+    onSaveErrorChange(canvasLoadError ?? autosave.errorMessage)
+  }, [autosave.errorMessage, canvasLoadError, onSaveErrorChange])
 
   useEffect(() => {
     const handleHistoryShortcut = (event: KeyboardEvent) => {
@@ -208,6 +444,88 @@ function CanvasFlowContent() {
     window.addEventListener("keydown", handleHistoryShortcut)
     return () => window.removeEventListener("keydown", handleHistoryShortcut)
   }, [canRedo, canUndo, redo, undo])
+
+  useEffect(() => {
+    if (
+      !templateImportRequest
+      || lastTemplateRequestId.current === templateImportRequest.requestId
+    ) {
+      return
+    }
+    lastTemplateRequestId.current = templateImportRequest.requestId
+
+    const { template } = templateImportRequest
+
+    if (nodes.length > 0) {
+      onNodesChange(
+        nodes.map((node) => ({
+          type: "remove",
+          id: node.id,
+        }))
+      )
+    }
+    if (edges.length > 0) {
+      onEdgesChange(
+        edges.map((edge) => ({
+          type: "remove",
+          id: edge.id,
+        }))
+      )
+    }
+
+    const templateNodes = template.nodes.map((node) => ({
+      ...node,
+      position: { ...node.position },
+      style: node.style ? { ...node.style } : undefined,
+      data: {
+        ...node.data,
+        color: { ...node.data.color },
+      },
+    }))
+    const templateEdges = template.edges.map((edge) => ({
+      ...edge,
+      data: edge.data ? { ...edge.data } : undefined,
+      markerEnd: edge.markerEnd
+        ? typeof edge.markerEnd === "object"
+          ? { ...edge.markerEnd }
+          : edge.markerEnd
+        : undefined,
+    }))
+
+    if (templateNodes.length > 0) {
+      onNodesChange(
+        templateNodes.map((item) => ({
+          type: "add",
+          item,
+        }))
+      )
+    }
+    if (templateEdges.length > 0) {
+      onEdgesChange(
+        templateEdges.map((item) => ({
+          type: "add",
+          item,
+        }))
+      )
+    }
+
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        void fitView({
+          padding: 0.2,
+          duration: 300,
+          maxZoom: 1,
+        })
+      })
+    })
+  }, [
+    edges,
+    fitView,
+    nodes,
+    onEdgesChange,
+    onNodesChange,
+    templateImportRequest,
+  ])
 
   const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault()
@@ -259,10 +577,14 @@ function CanvasFlowContent() {
     }
 
     const typedShape = shape as CanvasNodeShape
-    const position = screenToFlowPosition({
+    const cursorPosition = screenToFlowPosition({
       x: event.clientX,
       y: event.clientY,
     })
+    const position = {
+      x: cursorPosition.x - width / 2,
+      y: cursorPosition.y - height / 2,
+    }
 
     nodeCounter.current += 1
     const newNode: canvasNode = {
@@ -332,14 +654,35 @@ function CanvasFlowContent() {
     onEdgesChange([{ type: "add", item: newEdge }])
   }
 
+  const handleMouseMove = (event: ReactMouseEvent<HTMLDivElement>) => {
+    const cursor = screenToFlowPosition({
+      x: event.clientX,
+      y: event.clientY,
+    })
+    updateMyPresence({ cursor })
+  }
+
+  const handleMouseLeave = () => {
+    updateMyPresence({ cursor: null })
+  }
+
   return (
     <div
-      className="h-full w-full"
+      className="relative h-full w-full"
       onDragOver={handleDragOver}
       onDrop={handleDrop}
     >
+      <CanvasNodeDeleteContext.Provider value={deleteNode}>
       <CanvasNodeChangesContext.Provider value={onNodesChange}>
         <CanvasEdgeChangesContext.Provider value={onEdgesChange}>
+        {canvasLoadError && (
+          <div
+            role="alert"
+            className="absolute left-1/2 top-4 z-30 -translate-x-1/2 rounded-xl border border-state-error/40 bg-elevated px-3 py-2 text-xs text-copy-primary shadow-lg"
+          >
+            {canvasLoadError}. Autosave is paused.
+          </div>
+        )}
         <ReactFlow<canvasNode, canvasEdge>
           nodes={nodes}
           edges={edges}
@@ -349,6 +692,8 @@ function CanvasFlowContent() {
           onEdgesChange={onEdgesChange}
           onConnect={handleConnect}
           onDelete={onDelete}
+          onMouseMove={handleMouseMove}
+          onMouseLeave={handleMouseLeave}
           connectionMode={ConnectionMode.Loose}
           fitView
         >
@@ -410,6 +755,111 @@ function CanvasFlowContent() {
         </ReactFlow>
         </CanvasEdgeChangesContext.Provider>
       </CanvasNodeChangesContext.Provider>
+      </CanvasNodeDeleteContext.Provider>
+      {collaborators.length > 0 && (
+        <div
+          aria-label="Active collaborators"
+          className="pointer-events-none absolute right-4 top-4 z-20 flex items-center rounded-2xl border border-surface-border bg-elevated/95 p-1.5 shadow-2xl backdrop-blur-sm"
+        >
+          <div className="flex items-center">
+            {collaborators.slice(0, 5).map((other) => {
+              const name = other.info?.displayName || "Collaborator"
+              return (
+                <span key={other.id} className="-ml-2 first:ml-0">
+                  <CollaboratorAvatar
+                    name={name}
+                    avatarUrl={other.info?.avatarUrl || ""}
+                    cursorColor={other.info?.cursorColor || "var(--accent-primary)"}
+                  />
+                </span>
+              )
+            })}
+            {collaborators.length > 5 && (
+              <span
+                aria-label={`${collaborators.length - 5} more collaborators`}
+                className="-ml-2 flex size-8 items-center justify-center rounded-full border-2 border-elevated bg-subtle text-[0.65rem] font-semibold text-copy-secondary ring-1 ring-border-subtle"
+              >
+                +{collaborators.length - 5}
+              </span>
+            )}
+          </div>
+          <span
+            aria-hidden="true"
+            className="mx-2 h-6 w-px bg-border-subtle"
+          />
+          <div className="pointer-events-auto [&_[data-clerk-avatar-box]]:size-8">
+            <UserButton
+              appearance={{
+                elements: {
+                  avatarBox: "size-8",
+                },
+              }}
+            />
+          </div>
+        </div>
+      )}
+      {!collaborators.length && (
+        <div className="absolute right-4 top-4 z-20 rounded-2xl border border-surface-border bg-elevated/95 p-1.5 shadow-2xl backdrop-blur-sm">
+          <UserButton
+            appearance={{
+              elements: {
+                avatarBox: "size-8",
+              },
+            }}
+          />
+        </div>
+      )}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-10 overflow-hidden"
+      >
+        {others
+          .filter((other) => other.id !== user?.id)
+          .map((other) => {
+            const cursor = other.presence.cursor
+            if (!cursor) {
+              return null
+            }
+
+            const name = other.info?.displayName || "Collaborator"
+            const color =
+              other.info?.cursorColor || "var(--accent-primary)"
+            const left = cursor.x * viewport.zoom + viewport.x
+            const top = cursor.y * viewport.zoom + viewport.y
+
+            return (
+              <div
+                key={other.id}
+                className="absolute"
+                style={{ left, top }}
+              >
+                <svg
+                  width="16"
+                  height="20"
+                  viewBox="0 0 16 20"
+                  fill="none"
+                  className="drop-shadow-sm"
+                  aria-hidden="true"
+                  style={{ color }}
+                >
+                  <path
+                    d="M1.5 1.5L13.5 10.5L7.5 11.5L4.5 17.5L1.5 1.5Z"
+                    fill="currentColor"
+                    stroke="var(--bg-elevated)"
+                    strokeWidth="1"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                <span
+                  className="absolute left-3 top-4 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[0.65rem] font-semibold leading-4 text-white shadow-sm"
+                  style={{ backgroundColor: color }}
+                >
+                  {name}
+                </span>
+              </div>
+            )
+          })}
+      </div>
       {SHAPE_DEFINITIONS.map((definition) => (
         <div
           key={definition.shape}
@@ -432,6 +882,7 @@ function CanvasFlowContent() {
 
 function CanvasNode({ id, data, selected }: NodeProps<canvasNode>) {
   const onNodesChange = useContext(CanvasNodeChangesContext)
+  const deleteNode = useContext(CanvasNodeDeleteContext)
   const { getNode } = useReactFlow<canvasNode, canvasEdge>()
   const labelInputRef = useRef<HTMLTextAreaElement>(null)
   const [isEditing, setIsEditing] = useState(false)
@@ -439,6 +890,9 @@ function CanvasNode({ id, data, selected }: NodeProps<canvasNode>) {
 
   if (!onNodesChange) {
     throw new Error("Canvas node changes must be provided by CanvasFlowContent")
+  }
+  if (!deleteNode) {
+    throw new Error("Canvas node deletion must be provided by CanvasFlowContent")
   }
 
   useEffect(() => {
@@ -509,7 +963,7 @@ function CanvasNode({ id, data, selected }: NodeProps<canvasNode>) {
         onPointerDown={(event) => event.stopPropagation()}
       >
         <div
-          aria-label="Node color"
+          aria-label="Node colors and actions"
           role="toolbar"
           className="nodrag nopan flex items-center gap-1.5 rounded-2xl border border-surface-border bg-elevated/95 p-1.5 shadow-2xl backdrop-blur-sm"
           onPointerDown={(event) => event.stopPropagation()}
@@ -545,6 +999,24 @@ function CanvasNode({ id, data, selected }: NodeProps<canvasNode>) {
               />
             )
           })}
+          <span
+            aria-hidden="true"
+            className="mx-0.5 h-6 w-px bg-border-subtle"
+          />
+          <button
+            type="button"
+            className="nodrag nopan flex size-7 items-center justify-center rounded-full text-state-error transition-colors hover:bg-state-error/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-state-error/70"
+            aria-label="Delete shape"
+            title="Delete shape"
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.preventDefault()
+              event.stopPropagation()
+              deleteNode(id)
+            }}
+          >
+            <Trash2 className="size-4" aria-hidden="true" />
+          </button>
         </div>
       </NodeToolbar>
       <NodeResizer
