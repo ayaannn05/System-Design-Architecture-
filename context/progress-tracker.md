@@ -4,11 +4,11 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- Canvas interaction fixes complete — toolbar deletion and cursor-centered shape drops are implemented
+- Design-agent logic complete — Gemini generation, Liveblocks canvas mutations, AI presence, and status events are implemented
 
 ## Current Goal
 
-- Continue with the design-agent API and logic feature units.
+- Continue with spec generation or the next prioritized feature unit.
 
 ## Completed
 
@@ -42,6 +42,8 @@ Update this file whenever the current phase, active feature, or implementation s
 - 19-presence-avatars-cursors — added canvas-only collaborator avatars with Clerk self rendering, five-avatar overflow, initials/photo fallbacks, live cursor presence broadcasting, and cursor overlays for remote participants
 - 20-ai-sidebar-shell — separated the AI workspace into a component with Architect and Specs tabs, starter prompts, a local chat message shell, and a demo spec card
 - 21-canvas-autosave — added authenticated save/load routes using private Vercel Blob snapshots, reused `Project.canvasJsonPath`, debounced canvas saves, restored snapshots only into empty rooms, surfaced storage errors, and added an explicit Save button
+- 22-design-agent-api — added authenticated design trigger and token routes, a run-tracked `TaskRun` Prisma model and migration, and a minimal `design-agent` Trigger.dev task that logs the prompt and room ID without AI or canvas changes
+- 23-design-agent-logic — added Gemini-based architecture actions using the specified `GOOGLE_AI_API_KEY`, server-side Liveblocks React Flow mutations for nodes and edges, allowed-shape/color validation, layout instructions, shared status events, AI presence, and visible sidebar progress/error states; `npm run build` passes
 
 ## In Progress
 
@@ -49,7 +51,7 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Next Up
 
-- 22-design-agent-api and 23-design-agent-logic
+- 23-design-agent-logic
 
 ## Open Questions
 

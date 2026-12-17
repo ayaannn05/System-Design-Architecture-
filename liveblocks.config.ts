@@ -16,7 +16,13 @@ declare global {
       }
     }
 
-    RoomEvent: Record<string, never>
+    RoomEvent:
+      | {
+          type: "design-status"
+          status: "started" | "processing" | "complete" | "error"
+          message: string
+          runId?: string
+        }
     ThreadMetadata: Record<string, never>
     RoomInfo: Record<string, never>
   }

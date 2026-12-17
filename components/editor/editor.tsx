@@ -41,6 +41,10 @@ export function Editor({
   const [canvasSaveStatus, setCanvasSaveStatus] =
     useState<CanvasSaveStatus>("saved")
   const [canvasSaveError, setCanvasSaveError] = useState<string | null>(null)
+  const [aiStatus, setAiStatus] = useState<{
+    status: "started" | "processing" | "complete" | "error"
+    message: string
+  } | null>(null)
   const canvasSaveRef = useRef<(() => void) | null>(null)
   const [templateImportRequest, setTemplateImportRequest] = useState<{
     template: CanvasTemplate
@@ -115,6 +119,7 @@ export function Editor({
               onSaveErrorChange={setCanvasSaveError}
               onRegisterSave={registerCanvasSave}
               templateImportRequest={templateImportRequest}
+              onAiStatusChange={setAiStatus}
             />
           </main>
           {isAiSidebarOpen && (
@@ -125,7 +130,11 @@ export function Editor({
                 onClick={() => setIsAiSidebarOpen(false)}
                 aria-label="Close AI Copilot panel"
               />
-              <AiSidebar onClose={() => setIsAiSidebarOpen(false)} />
+              <AiSidebar
+                projectId={activeProjectId}
+                aiStatus={aiStatus}
+                onClose={() => setIsAiSidebarOpen(false)}
+              />
             </>
           )}
         </div>

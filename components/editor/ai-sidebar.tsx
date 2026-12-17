@@ -27,6 +27,11 @@ import { Textarea } from "@/components/ui/textarea"
 
 interface AiSidebarProps {
   onClose: () => void
+  projectId: string
+  aiStatus: {
+    status: "started" | "processing" | "complete" | "error"
+    message: string
+  } | null
 }
 
 interface ChatMessage {
@@ -41,7 +46,7 @@ const STARTER_PROMPTS = [
   "Build a CI/CD pipeline",
 ] as const
 
-export function AiSidebar({ onClose }: AiSidebarProps) {
+export function AiSidebar({ onClose, projectId, aiStatus }: AiSidebarProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [draft, setDraft] = useState("")
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -72,6 +77,47 @@ export function AiSidebar({ onClose }: AiSidebarProps) {
       },
     ])
     setDraft("")
+    void fetch("/api/ai/design", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        prompt: trimmedMessage,
+        roomId: projectId,
+        projectId,
+      }),
+    })
+      .then(async (response) => {
+        if (!response.ok) {
+          let error = "Ghost AI could not start."
+          try {
+            const body: unknown = await response.json()
+            if (
+              typeof body === "object"
+              && body !== null
+              && "error" in body
+              && typeof body.error === "string"
+            ) {
+              error = body.error
+            }
+          } catch {
+            // Keep the HTTP fallback.
+          }
+          throw new Error(error)
+        }
+      })
+      .catch((error: unknown) => {
+        setMessages((currentMessages) => [
+          ...currentMessages,
+          {
+            id: Date.now(),
+            role: "assistant",
+            content:
+              error instanceof Error
+                ? error.message
+                : "Ghost AI could not start.",
+          },
+        ])
+      })
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -110,6 +156,21 @@ export function AiSidebar({ onClose }: AiSidebarProps) {
           <X className="size-4" />
         </Button>
       </header>
+
+      {aiStatus && (
+        <div
+          role="status"
+          className={
+            aiStatus.status === "error"
+              ? "mx-3 mt-3 rounded-xl border border-state-error/40 bg-state-error/10 px-3 py-2 text-xs text-state-error"
+              : aiStatus.status === "complete"
+                ? "mx-3 mt-3 rounded-xl border border-state-success/40 bg-state-success/10 px-3 py-2 text-xs text-state-success"
+                : "mx-3 mt-3 rounded-xl border border-surface-border bg-accent-dim px-3 py-2 text-xs text-ai-text"
+          }
+        >
+          {aiStatus.message}
+        </div>
+      )}
 
       <Tabs
         defaultValue="architect"

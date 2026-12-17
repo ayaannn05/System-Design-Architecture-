@@ -11,6 +11,7 @@ import {
   useUndo,
   useMyPresence,
   useOthers,
+  useEventListener,
 } from "@liveblocks/react/suspense"
 import { useUser, UserButton } from "@clerk/nextjs"
 import {
@@ -87,6 +88,10 @@ interface CanvasEditorProps {
     template: CanvasTemplate
     requestId: number
   } | null
+  onAiStatusChange: (status: {
+    status: "started" | "processing" | "complete" | "error"
+    message: string
+  } | null) => void
 }
 
 interface ShapeDefinition {
@@ -168,6 +173,7 @@ export function CanvasEditor({
   onSaveErrorChange,
   onRegisterSave,
   templateImportRequest,
+  onAiStatusChange,
 }: CanvasEditorProps) {
   return (
     <LiveblocksProvider authEndpoint="/api/liveblocks-auth">
@@ -183,6 +189,7 @@ export function CanvasEditor({
               onSaveErrorChange={onSaveErrorChange}
               onRegisterSave={onRegisterSave}
               templateImportRequest={templateImportRequest}
+              onAiStatusChange={onAiStatusChange}
             />
           </ClientSideSuspense>
         </CanvasRoom>
@@ -227,6 +234,7 @@ function CanvasFlow({
   onSaveErrorChange,
   onRegisterSave,
   templateImportRequest,
+  onAiStatusChange,
 }: {
   roomId: string
   onSaveStatusChange: (status: CanvasSaveStatus) => void
@@ -236,6 +244,10 @@ function CanvasFlow({
     template: CanvasTemplate
     requestId: number
   } | null
+  onAiStatusChange: (status: {
+    status: "started" | "processing" | "complete" | "error"
+    message: string
+  } | null) => void
 }) {
   return (
     <ReactFlowProvider>
@@ -245,6 +257,7 @@ function CanvasFlow({
         onSaveErrorChange={onSaveErrorChange}
         onRegisterSave={onRegisterSave}
         templateImportRequest={templateImportRequest}
+        onAiStatusChange={onAiStatusChange}
       />
     </ReactFlowProvider>
   )
@@ -256,6 +269,7 @@ function CanvasFlowContent({
   onSaveErrorChange,
   onRegisterSave,
   templateImportRequest,
+  onAiStatusChange,
 }: {
   roomId: string
   onSaveStatusChange: (status: CanvasSaveStatus) => void
@@ -265,6 +279,10 @@ function CanvasFlowContent({
     template: CanvasTemplate
     requestId: number
   } | null
+  onAiStatusChange: (status: {
+    status: "started" | "processing" | "complete" | "error"
+    message: string
+  } | null) => void
 }) {
   const {
     nodes,
@@ -290,6 +308,21 @@ function CanvasFlowContent({
   const [, updateMyPresence] = useMyPresence()
   const others = useOthers()
   const collaborators = others.filter((other) => other.id !== user?.id)
+  useEventListener(({ event }) => {
+    if (
+      typeof event === "object"
+      && event !== null
+      && "type" in event
+      && event.type === "design-status"
+      && "status" in event
+      && "message" in event
+    ) {
+      onAiStatusChange({
+        status: event.status as "started" | "processing" | "complete" | "error",
+        message: String(event.message),
+      })
+    }
+  })
   const [canvasReady, setCanvasReady] = useState(false)
   const [canvasLoadError, setCanvasLoadError] = useState<string | null>(null)
   const autosave = useCanvasAutosave({
