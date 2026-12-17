@@ -23,6 +23,18 @@ declare global {
           message: string
           runId?: string
         }
+      | {
+          type: "ai-status-feed"
+          text?: string
+          status?: "started" | "processing" | "complete" | "error"
+        }
+      | {
+          type: "ai-chat"
+          sender: string
+          role: "user" | "assistant"
+          content: string
+          timestamp: number
+        }
     ThreadMetadata: Record<string, never>
     RoomInfo: Record<string, never>
   }

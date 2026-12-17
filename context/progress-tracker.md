@@ -4,7 +4,7 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-- Design-agent logic complete — Gemini generation, Liveblocks canvas mutations, AI presence, and status events are implemented
+- Sidebar chat feed complete — validated room chat messages are shared over Liveblocks alongside the existing AI status feed
 
 ## Current Goal
 
@@ -44,6 +44,8 @@ Update this file whenever the current phase, active feature, or implementation s
 - 21-canvas-autosave — added authenticated save/load routes using private Vercel Blob snapshots, reused `Project.canvasJsonPath`, debounced canvas saves, restored snapshots only into empty rooms, surfaced storage errors, and added an explicit Save button
 - 22-design-agent-api — added authenticated design trigger and token routes, a run-tracked `TaskRun` Prisma model and migration, and a minimal `design-agent` Trigger.dev task that logs the prompt and room ID without AI or canvas changes
 - 23-design-agent-logic — added Gemini-based architecture actions using the specified `GOOGLE_AI_API_KEY`, server-side Liveblocks React Flow mutations for nodes and edges, allowed-shape/color validation, layout instructions, shared status events, AI presence, and visible sidebar progress/error states; `npm run build` passes
+- 24-ai-presence-state — added a validated shared `ai-status-feed`, sidebar presence/status subscriptions, disabled and loading chat controls during active generation, and thinking spinners in live cursor badges; `npm run build` passes
+- 25-sidebar-chat-feed — added a separate validated `ai-chat` Liveblocks feed, room-scoped chat message rendering with sender/timestamp/content, and send/error states without triggering AI tasks; restored prompt submission to the existing design-agent API after the chat-only regression
 
 ## In Progress
 
@@ -51,7 +53,7 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Next Up
 
-- 23-design-agent-logic
+- 26-ai-chat-functional
 
 ## Open Questions
 

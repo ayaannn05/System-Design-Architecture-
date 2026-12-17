@@ -61,18 +61,58 @@ export async function POST(request: Request) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const handle = await tasks.trigger<typeof designAgent>(
-    "design-agent",
-    { prompt, roomId }
-  );
+  if (!process.env.TRIGGER_SECRET_KEY) {
+    return Response.json(
+      { error: "Could not start the design agent: TRIGGER_SECRET_KEY is not configured" },
+      { status: 500 }
+    );
+  }
 
-  await prisma.taskRun.create({
-    data: {
-      runId: handle.id,
-      projectId: project.id,
-      userId: identity.userId,
-    },
-  });
+  if (!process.env.TRIGGER_PROJECT_REF) {
+    return Response.json(
+      { error: "Could not start the design agent: TRIGGER_PROJECT_REF is not configured" },
+      { status: 500 }
+    );
+  }
 
-  return Response.json({ runId: handle.id }, { status: 202 });
+  let handle: { id: string };
+
+  try {
+    handle = await tasks.trigger<typeof designAgent>(
+      "design-agent",
+      { prompt, roomId }
+    );
+  } catch (error) {
+    console.error("Trigger design-agent submission failed", error);
+    const message =
+      error instanceof Error
+        ? error.message
+        : "Unknown Trigger.dev error";
+    return Response.json(
+      { error: `Could not trigger the design agent: ${message}` },
+      { status: 500 }
+    );
+  }
+
+  try {
+    await prisma.taskRun.create({
+      data: {
+        runId: handle.id,
+        projectId: project.id,
+        userId: identity.userId,
+      },
+    });
+
+    return Response.json({ runId: handle.id }, { status: 202 });
+  } catch (error) {
+    console.error("TaskRun persistence failed", error);
+    const message =
+      error instanceof Error
+        ? error.message
+        : "Could not start the design agent.";
+    return Response.json(
+      { error: `Could not start the design agent: ${message}` },
+      { status: 500 }
+    );
+  }
 }

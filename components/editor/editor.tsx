@@ -3,6 +3,7 @@
 import { Plus } from "lucide-react"
 import { useCallback, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
+import { LiveblocksProvider, RoomProvider } from "@liveblocks/react/suspense"
 
 import { Button } from "@/components/ui/button"
 import { EditorNavbar } from "@/components/editor/editor-navbar"
@@ -87,18 +88,23 @@ export function Editor({
         onSaveCanvas={() => canvasSaveRef.current?.()}
       />
       {activeProjectName && activeProjectId ? (
-        <div
-          className={cn(
-            "relative grid min-h-0 flex-1 gap-3 p-3",
-            isSidebarOpen && isAiSidebarOpen
-              ? "lg:grid-cols-[18rem_minmax(0,1fr)_20rem]"
-              : isSidebarOpen
-                ? "lg:grid-cols-[18rem_minmax(0,1fr)]"
-                : isAiSidebarOpen
-                  ? "lg:grid-cols-[minmax(0,1fr)_20rem]"
-                  : "lg:grid-cols-1"
-          )}
-        >
+        <LiveblocksProvider authEndpoint="/api/liveblocks-auth">
+          <RoomProvider
+            id={activeProjectId}
+            initialPresence={{ cursor: null, thinking: false }}
+          >
+            <div
+              className={cn(
+                "relative grid min-h-0 flex-1 gap-3 p-3",
+                isSidebarOpen && isAiSidebarOpen
+                  ? "lg:grid-cols-[18rem_minmax(0,1fr)_20rem]"
+                  : isSidebarOpen
+                    ? "lg:grid-cols-[18rem_minmax(0,1fr)]"
+                    : isAiSidebarOpen
+                      ? "lg:grid-cols-[minmax(0,1fr)_20rem]"
+                      : "lg:grid-cols-1"
+              )}
+            >
           <ProjectSidebar
             isOpen={isSidebarOpen}
             onClose={() => setIsSidebarOpen(false)}
@@ -137,7 +143,9 @@ export function Editor({
               />
             </>
           )}
-        </div>
+            </div>
+          </RoomProvider>
+        </LiveblocksProvider>
       ) : (
         <>
           <ProjectSidebar

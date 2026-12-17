@@ -2,8 +2,6 @@
 
 import {
   ClientSideSuspense,
-  LiveblocksProvider,
-  RoomProvider,
   useCanRedo,
   useCanUndo,
   useErrorListener,
@@ -43,6 +41,7 @@ import {
   Cylinder,
   Diamond,
   Hexagon,
+  LoaderCircle,
   Pill,
   RectangleHorizontal,
   Redo2,
@@ -78,6 +77,7 @@ import {
   type CanvasSaveStatus,
 } from "@/hooks/use-canvas-autosave"
 import type { CanvasTemplate } from "@/components/editor/starter-templates"
+import { isAiStatusFeedPayload } from "@/types/tasks"
 
 interface CanvasEditorProps {
   roomId: string
@@ -176,25 +176,18 @@ export function CanvasEditor({
   onAiStatusChange,
 }: CanvasEditorProps) {
   return (
-    <LiveblocksProvider authEndpoint="/api/liveblocks-auth">
-      <RoomProvider
-        id={roomId}
-        initialPresence={{ cursor: null, thinking: false }}
-      >
-        <CanvasRoom>
-          <ClientSideSuspense fallback={<CanvasLoading />}>
-            <CanvasFlow
-              roomId={roomId}
-              onSaveStatusChange={onSaveStatusChange}
-              onSaveErrorChange={onSaveErrorChange}
-              onRegisterSave={onRegisterSave}
-              templateImportRequest={templateImportRequest}
-              onAiStatusChange={onAiStatusChange}
-            />
-          </ClientSideSuspense>
-        </CanvasRoom>
-      </RoomProvider>
-    </LiveblocksProvider>
+    <CanvasRoom>
+      <ClientSideSuspense fallback={<CanvasLoading />}>
+        <CanvasFlow
+          roomId={roomId}
+          onSaveStatusChange={onSaveStatusChange}
+          onSaveErrorChange={onSaveErrorChange}
+          onRegisterSave={onRegisterSave}
+          templateImportRequest={templateImportRequest}
+          onAiStatusChange={onAiStatusChange}
+        />
+      </ClientSideSuspense>
+    </CanvasRoom>
   )
 }
 
@@ -309,6 +302,21 @@ function CanvasFlowContent({
   const others = useOthers()
   const collaborators = others.filter((other) => other.id !== user?.id)
   useEventListener(({ event }) => {
+    if (
+      typeof event === "object"
+      && event !== null
+      && "type" in event
+      && event.type === "ai-status-feed"
+      && isAiStatusFeedPayload(event)
+      && event.status
+    ) {
+      onAiStatusChange({
+        status: event.status,
+        message: event.text ?? "",
+      })
+      return
+    }
+
     if (
       typeof event === "object"
       && event !== null
@@ -884,10 +892,16 @@ function CanvasFlowContent({
                   />
                 </svg>
                 <span
-                  className="absolute left-3 top-4 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[0.65rem] font-semibold leading-4 text-white shadow-sm"
+                  className="absolute left-3 top-4 flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[0.65rem] font-semibold leading-4 text-white shadow-sm"
                   style={{ backgroundColor: color }}
                 >
                   {name}
+                  {other.presence.thinking === true && (
+                    <LoaderCircle
+                      className="size-3 animate-spin"
+                      aria-label={`${name} is thinking`}
+                    />
+                  )}
                 </span>
               </div>
             )

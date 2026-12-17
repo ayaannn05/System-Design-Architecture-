@@ -4,10 +4,18 @@ import {
   Bot,
   Download,
   FileText,
+  LoaderCircle,
   Send,
   Sparkles,
   X,
 } from "lucide-react"
+import {
+  useBroadcastEvent,
+  useEventListener,
+  useMyPresence,
+  useOthers,
+} from "@liveblocks/react"
+import { useUser } from "@clerk/nextjs"
 import {
   useEffect,
   useRef,
@@ -24,6 +32,11 @@ import {
   TabsTrigger,
 } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
+import {
+  aiChatMessageSchema,
+  isAiStatusFeedPayload,
+  type AiChatMessagePayload,
+} from "@/types/tasks"
 
 interface AiSidebarProps {
   onClose: () => void
@@ -34,12 +47,6 @@ interface AiSidebarProps {
   } | null
 }
 
-interface ChatMessage {
-  id: number
-  role: "user" | "assistant"
-  content: string
-}
-
 const STARTER_PROMPTS = [
   "Design an e-commerce backend",
   "Create a chat app architecture",
@@ -47,9 +54,81 @@ const STARTER_PROMPTS = [
 ] as const
 
 export function AiSidebar({ onClose, projectId, aiStatus }: AiSidebarProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [chatMessages, setChatMessages] = useState<AiChatMessagePayload[]>([])
   const [draft, setDraft] = useState("")
+  const [chatSendError, setChatSendError] = useState<string | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const [latestFeedMessage, setLatestFeedMessage] = useState<{
+    text?: string
+    status?: "started" | "processing" | "complete" | "error"
+  } | null>(null)
+  const [myPresence, updateMyPresence] = useMyPresence()
+  const others = useOthers()
+  const broadcast = useBroadcastEvent()
+  const { user } = useUser()
+
+  useEventListener(({ event }) => {
+    if (
+      typeof event === "object"
+      && event !== null
+      && "type" in event
+      && event.type === "ai-chat"
+    ) {
+      const result = aiChatMessageSchema.safeParse(event)
+      if (result.success) {
+        setChatMessages((currentMessages) => {
+          const isDuplicate = currentMessages.some((message) =>
+            message.sender === result.data.sender
+            && message.role === result.data.role
+            && message.content === result.data.content
+            && message.timestamp === result.data.timestamp
+          )
+          if (isDuplicate) {
+            return currentMessages
+          }
+          return [...currentMessages, result.data].sort(
+            (left, right) => left.timestamp - right.timestamp
+          )
+        })
+      }
+      return
+    }
+
+    if (
+      typeof event === "object"
+      && event !== null
+      && "type" in event
+      && event.type === "ai-status-feed"
+      && isAiStatusFeedPayload(event)
+    ) {
+      setLatestFeedMessage({
+        text: event.text,
+        status: event.status,
+      })
+    }
+  })
+
+  useEffect(() => {
+    if (
+      latestFeedMessage?.status === "complete"
+      || latestFeedMessage?.status === "error"
+    ) {
+      updateMyPresence({ thinking: false })
+    }
+  }, [latestFeedMessage, updateMyPresence])
+
+  const participantThinking = others.some(
+    (other) => other.presence.thinking === true
+  )
+  const generationActive =
+    myPresence.thinking === true
+    || participantThinking
+    || aiStatus?.status === "started"
+    || aiStatus?.status === "processing"
+  const sharedStatusMessage =
+    latestFeedMessage?.text
+    ?? aiStatus?.message
+    ?? null
 
   useEffect(() => {
     const textarea = textareaRef.current
@@ -63,19 +142,53 @@ export function AiSidebar({ onClose, projectId, aiStatus }: AiSidebarProps) {
   }, [draft])
 
   const submitMessage = (message = draft) => {
+    if (generationActive) {
+      return
+    }
+
     const trimmedMessage = message.trim()
     if (!trimmedMessage) {
       return
     }
 
-    setMessages((currentMessages) => [
-      ...currentMessages,
-      {
-        id: Date.now(),
-        role: "user",
-        content: trimmedMessage,
-      },
-    ])
+    const sender =
+      user?.fullName
+      || user?.primaryEmailAddress?.emailAddress
+      || "Collaborator"
+    const parsedMessage = aiChatMessageSchema.safeParse({
+      sender,
+      role: "user",
+      content: trimmedMessage,
+      timestamp: Date.now(),
+    })
+
+    if (!parsedMessage.success) {
+      setChatSendError("Could not send chat message.")
+      return
+    }
+
+    try {
+      broadcast({
+        type: "ai-chat",
+        ...parsedMessage.data,
+      })
+      setChatMessages((currentMessages) => [
+        ...currentMessages,
+        parsedMessage.data,
+      ].sort((left, right) => left.timestamp - right.timestamp))
+      setChatSendError(null)
+    } catch {
+      setChatSendError("Could not send chat message.")
+      return
+    }
+
+    updateMyPresence({ thinking: true })
+    broadcast({
+      type: "ai-status-feed",
+      status: "started",
+      text: "Ghost AI is working...",
+    })
+
     setDraft("")
     void fetch("/api/ai/design", {
       method: "POST",
@@ -106,17 +219,17 @@ export function AiSidebar({ onClose, projectId, aiStatus }: AiSidebarProps) {
         }
       })
       .catch((error: unknown) => {
-        setMessages((currentMessages) => [
-          ...currentMessages,
-          {
-            id: Date.now(),
-            role: "assistant",
-            content:
-              error instanceof Error
-                ? error.message
-                : "Ghost AI could not start.",
-          },
-        ])
+        updateMyPresence({ thinking: false })
+        const errorMessage =
+          error instanceof Error
+            ? error.message
+            : "Ghost AI could not start."
+        setChatSendError(errorMessage)
+        broadcast({
+          type: "ai-status-feed",
+          status: "error",
+          text: errorMessage,
+        })
       })
   }
 
@@ -157,18 +270,32 @@ export function AiSidebar({ onClose, projectId, aiStatus }: AiSidebarProps) {
         </Button>
       </header>
 
-      {aiStatus && (
+      {sharedStatusMessage && (
         <div
           role="status"
           className={
-            aiStatus.status === "error"
+            latestFeedMessage?.status === "error"
+              || aiStatus?.status === "error"
               ? "mx-3 mt-3 rounded-xl border border-state-error/40 bg-state-error/10 px-3 py-2 text-xs text-state-error"
-              : aiStatus.status === "complete"
+              : latestFeedMessage?.status === "complete"
+                || aiStatus?.status === "complete"
                 ? "mx-3 mt-3 rounded-xl border border-state-success/40 bg-state-success/10 px-3 py-2 text-xs text-state-success"
                 : "mx-3 mt-3 rounded-xl border border-surface-border bg-accent-dim px-3 py-2 text-xs text-ai-text"
           }
         >
-          {aiStatus.message}
+          <span className="flex items-center gap-2">
+            {(generationActive
+              || latestFeedMessage?.status === "started"
+              || latestFeedMessage?.status === "processing"
+              || aiStatus?.status === "started"
+              || aiStatus?.status === "processing") && (
+              <LoaderCircle
+                className="size-3 shrink-0 animate-spin"
+                aria-hidden="true"
+              />
+            )}
+            <span>{sharedStatusMessage}</span>
+          </span>
         </div>
       )}
 
@@ -199,16 +326,16 @@ export function AiSidebar({ onClose, projectId, aiStatus }: AiSidebarProps) {
           className="flex min-h-0 flex-1 flex-col outline-none"
         >
           <ScrollArea className="min-h-0 flex-1 px-3 py-4">
-            {messages.length === 0 ? (
+            {chatMessages.length === 0 ? (
               <div className="flex min-h-full flex-col items-center justify-center px-3 py-8 text-center">
                 <span className="mb-3 flex size-11 items-center justify-center rounded-2xl border border-surface-border bg-elevated text-ai-text">
                   <Sparkles className="size-5" aria-hidden="true" />
                 </span>
                 <h3 className="text-sm font-medium text-copy-primary">
-                  Start an architecture
+                  Start a room chat
                 </h3>
                 <p className="mt-1 max-w-[15rem] text-xs leading-5 text-copy-muted">
-                  Describe a system and collaborate with Ghost AI to map it out.
+                  Share an update or coordinate the architecture with collaborators.
                 </p>
                 <div className="mt-4 flex w-full flex-col items-start gap-2">
                   {STARTER_PROMPTS.map((prompt) => (
@@ -216,6 +343,7 @@ export function AiSidebar({ onClose, projectId, aiStatus }: AiSidebarProps) {
                       type="button"
                       key={prompt}
                       onClick={() => submitMessage(prompt)}
+                      disabled={generationActive}
                       className="w-full rounded-full bg-subtle px-3 py-2 text-left text-xs text-ai-text transition-colors hover:bg-elevated"
                     >
                       {prompt}
@@ -225,14 +353,26 @@ export function AiSidebar({ onClose, projectId, aiStatus }: AiSidebarProps) {
               </div>
             ) : (
               <div className="space-y-3">
-                {messages.map((message) => (
+                {chatMessages.map((message) => (
                   <div
-                    key={message.id}
+                    key={`${message.timestamp}-${message.sender}-${message.content}`}
                     className={message.role === "user"
                       ? "ml-auto max-w-[85%] rounded-2xl border-2 border-brand/50 bg-accent-dim px-3 py-2 text-sm text-copy-primary"
                       : "mr-auto max-w-[85%] rounded-2xl border border-surface-border bg-elevated px-3 py-2 text-sm text-ai-text"}
                   >
-                    {message.content}
+                    <div className="mb-1 flex items-center justify-between gap-3 text-[0.65rem] text-copy-muted">
+                      <span className="truncate font-medium">{message.sender}</span>
+                      <time
+                        dateTime={new Date(message.timestamp).toISOString()}
+                        className="shrink-0"
+                      >
+                        {new Intl.DateTimeFormat(undefined, {
+                          hour: "numeric",
+                          minute: "2-digit",
+                        }).format(message.timestamp)}
+                      </time>
+                    </div>
+                    <p className="break-words">{message.content}</p>
                   </div>
                 ))}
               </div>
@@ -246,8 +386,9 @@ export function AiSidebar({ onClose, projectId, aiStatus }: AiSidebarProps) {
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Ask Ghost AI..."
-                aria-label="Message Ghost AI"
+                placeholder="Message the room..."
+                aria-label="Message the room"
+                disabled={generationActive}
                 className="max-h-40 min-h-[72px] resize-none rounded-2xl border-surface-border bg-elevated/70 pr-12 pb-3 text-copy-primary caret-copy-primary placeholder:text-copy-muted"
                 style={{ height: "72px" }}
               />
@@ -255,13 +396,22 @@ export function AiSidebar({ onClose, projectId, aiStatus }: AiSidebarProps) {
                 type="button"
                 size="icon"
                 onClick={() => submitMessage()}
-                disabled={!draft.trim()}
+                disabled={!draft.trim() || generationActive}
                 aria-label="Send message"
                 className="absolute right-2 bottom-2 size-8 rounded-xl bg-ai text-white hover:bg-ai/90"
               >
-                <Send className="size-4" />
+                {generationActive ? (
+                  <LoaderCircle className="size-4 animate-spin" aria-label="Ghost AI is working" />
+                ) : (
+                  <Send className="size-4" />
+                )}
               </Button>
             </div>
+            {chatSendError && (
+              <p role="alert" className="mt-2 text-xs text-state-error">
+                {chatSendError}
+              </p>
+            )}
           </div>
         </TabsContent>
 
